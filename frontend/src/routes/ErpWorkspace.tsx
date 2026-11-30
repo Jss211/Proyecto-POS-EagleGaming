@@ -6,6 +6,11 @@ import RealSalesPage from "@/modules/sales/RealSalesPage"
 import BillingPage from "@/modules/billing/BillingPage"
 import ProductsPage from "@/modules/products/ProductsPage"
 import InventoryPage from "@/modules/inventory/InventoryPage"
+import CashRegisterPage from "@/modules/cash-register/CashRegisterPage"
+import WarrantiesPage from "@/modules/warranties/WarrantiesPage"
+import TechServicePage from "@/modules/tech-service/TechServicePage"
+import ReportsPage from "@/modules/reports/ReportsPage"
+import SettingsPage from "@/modules/settings/SettingsPage"
 import { loadBillingStore } from "@/modules/billing/billing-demo"
 import { erpModules } from "./erp-navigation"
 
@@ -47,6 +52,16 @@ export default function ErpWorkspace({ account }: { account?: ErpAccount }) {
       <InventoryPage key={account?.email} accountEmail={account?.email} />
     ) : moduleId === "facturacion" ? (
       <BillingPage onEmitterChange={setCompany} />
+    ) : moduleId === "caja" ? (
+      <CashRegisterPage cashierEmail={account?.email} />
+    ) : moduleId === "garantias" ? (
+      <WarrantiesPage />
+    ) : moduleId === "servicio-tecnico" ? (
+      <TechServicePage />
+    ) : moduleId === "reportes" ? (
+      <ReportsPage />
+    ) : moduleId === "configuracion" ? (
+      <SettingsPage accountEmail={account?.email} />
     ) : (
       <section className="flex min-h-[380px] flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-300 bg-white p-8 text-center">
         <span className="rounded-2xl bg-rose-50 p-4 text-[#ed1450]"><Construction size={32} aria-hidden="true" /></span>
