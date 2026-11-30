@@ -9,7 +9,10 @@ import type { OperationResult, QuoteInput } from "./sales-storage"
 import type { DemoProduct } from "./sales-demo"
 
 export default function SalesQuoteEditor({ products, quote, onSave, onClose }: { products: readonly DemoProduct[]; quote?: DemoQuote; onSave: (input: QuoteInput) => OperationResult<DemoQuote>; onClose: () => void }) {
-  const draft = useSalesCart(products, quote?.lines.map(line => ({ productId: line.productId, quantity: line.quantity })) ?? [], quote ? `${Math.floor(quote.discountCents / 100)}.${String(quote.discountCents % 100).padStart(2, "0")}` : "")
+  const draft = useSalesCart(products, {
+    initialItems: quote?.lines.map(line => ({ productId: line.productId, quantity: line.quantity })),
+    initialDiscount: quote ? `${Math.floor(quote.discountCents / 100)}.${String(quote.discountCents % 100).padStart(2, "0")}` : "",
+  })
   const [clientName, setClientName] = useState(quote?.client.startsWith("DEMO · ") ? quote.client.slice(7) : "")
   const [namedClient, setNamedClient] = useState(!!clientName)
   const [notes, setNotes] = useState(quote?.notes ?? "")

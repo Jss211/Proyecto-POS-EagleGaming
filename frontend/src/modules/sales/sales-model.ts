@@ -70,6 +70,9 @@ export function cashPayment(receivedInput: string, totalCents: number) {
   return { error, receivedCents, changeCents: error ? null : receivedCents! - totalCents }
 }
 
+// El catálogo no declara si price incluye IGV. Ventas calcula el importe con
+// el precio publicado. Antes de integrar el cobro real, confirmar si el precio
+// es bruto o neto y pactar con la RPC la base, el IGV y el redondeo en céntimos.
 export function calculateTotals(lines: { quantity: number; unitPriceCents: number }[], discountCents: number) {
   if (lines.some(line => !Number.isSafeInteger(line.quantity) || line.quantity <= 0 || !Number.isSafeInteger(line.unitPriceCents) || line.unitPriceCents < 0)) throw new Error("Cantidades o precios inválidos.")
   const subtotalCents = lines.reduce((total, line) => total + line.quantity * line.unitPriceCents, 0)

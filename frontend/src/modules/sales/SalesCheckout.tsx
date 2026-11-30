@@ -6,11 +6,10 @@ import { SalesRecordLines } from "./SalesRecordDetail"
 import { cashPayment, formatSalesMoney, paymentMethods, type CartSummary, type PaymentMethod } from "./sales-model"
 import type { DemoSale } from "./sales-records"
 import type { OperationResult } from "./sales-storage"
-import { registerSaleInSupabase } from "./sales-service"
 
 const paymentIcons = { Efectivo: Wallet, Tarjeta: CreditCard, Transferencia: Landmark, Yape: Smartphone, Plin: Smartphone }
 
-export default function SalesCheckout({ open, summary, onClose, onConfirm }: { open: boolean; summary: CartSummary; onClose: () => void; onConfirm: (method: PaymentMethod, received: string) => OperationResult<DemoSale> }) {
+export default function DemoSalesCheckout({ open, summary, onClose, onConfirm }: { open: boolean; summary: CartSummary; onClose: () => void; onConfirm: (method: PaymentMethod, received: string) => OperationResult<DemoSale> }) {
   const [method, setMethod] = useState<PaymentMethod>("Efectivo")
   const [received, setReceived] = useState("")
   const [touched, setTouched] = useState(false)
@@ -26,24 +25,13 @@ export default function SalesCheckout({ open, summary, onClose, onConfirm }: { o
     pending.current = true
     setSaving(true)
 
-    // Registrar en Supabase de forma asíncrona
-    void registerSaleInSupabase({
-      paymentMethod: method,
-      totalCents: summary.totalCents,
-      items: summary.lines.map(line => ({
-        productId: line.id,
-        quantity: line.quantity,
-        unitPriceCents: line.priceCents,
-      })),
-    })
-
     const result = onConfirm(method, received)
     if (!result.ok) { setError(result.error); pending.current = false; setSaving(false); return }
     setError(null); setReceived(""); setMethod("Efectivo"); setTouched(false)
     onClose()
   }
   return <SalesDialog open={open} title="Cobro de venta" onClose={onClose} footer={<><button type="button" onClick={onClose} className="sales-button sales-button-secondary">Volver al carrito</button><button type="button" disabled={invalid || saving} onClick={confirm} className="sales-button sales-button-primary"><Check size={17} aria-hidden="true" />{saving ? "Procesando venta…" : "Confirmar y cobrar venta"}</button></>}>
-    <p className="rounded-xl bg-zinc-50 border border-zinc-200 p-3 text-xs leading-6 text-zinc-600">Esta confirmación registra la venta en el sistema POS, actualiza el stock en inventario y sincroniza las métricas con el Dashboard.</p>
+    <p className="rounded-xl bg-zinc-50 border border-zinc-200 p-3 text-xs leading-6 text-zinc-600">La venta y su efecto en el stock DEMO se guardan en este navegador.</p>
     <h4 className="mt-5 text-sm font-semibold">Resumen de productos</h4><SalesRecordLines lines={summary.lines.map(line => ({ productId: line.id, name: line.name, sku: line.sku, quantity: line.quantity, unitPriceCents: line.priceCents }))} /><div className="mt-4"><CartTotals summary={summary} /></div>
     <fieldset className="mt-6"><legend className="text-sm font-semibold">Método de pago</legend><div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">{paymentMethods.map(name => {
       const Icon = paymentIcons[name]

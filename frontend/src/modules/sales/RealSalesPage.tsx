@@ -38,7 +38,7 @@ export default function RealSalesPage({ accountEmail, sessionIdentity }: { accou
     for (const [id, product] of scannedProducts) current.set(id, product)
     return [...current.values()].filter(product => product !== null)
   }, [ready, catalogProducts, scannedProducts])
-  const draft = useSalesCart(products)
+  const draft = useSalesCart(products, { allowDiscount: false })
   const { dispatch } = draft
 
   useEffect(() => {
@@ -125,7 +125,7 @@ export default function RealSalesPage({ accountEmail, sessionIdentity }: { accou
       {draft.scanNotice && <p role={draft.scanNotice.kind === "error" ? "alert" : "status"} className={draft.scanNotice.kind === "error" ? "text-sm font-medium text-[#a71037]" : "text-sm font-medium text-emerald-800"}>{draft.scanNotice.message}</p>}
     </div>}
     <div hidden={!ready}>
-      <SalesWorkspace draft={draft} demo={false} actionLabel="Confirmar venta" actionNote="El cobro estará disponible cuando se habilite el registro transaccional de ventas." />
+      <SalesWorkspace draft={draft} demo={false} actionLabel="Confirmar venta" actionNote="Cobro pendiente de habilitación. Requerirá pago en efectivo y un turno de caja abierto a tu nombre." />
     </div>
   </div>
 }
