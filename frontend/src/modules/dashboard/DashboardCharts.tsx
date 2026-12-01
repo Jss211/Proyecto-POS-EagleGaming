@@ -3,12 +3,14 @@ import { createPortal } from "react-dom"
 import { motion } from "framer-motion"
 import { ArrowUpRight, ArrowDownRight, CreditCard, Wallet, Landmark } from "lucide-react"
 import Panel from "./DashboardPanel"
-import { money, percent, type DashboardSummary } from "./dashboard-model"
+import { money, percent, type DashboardView } from "./dashboard-model"
 
 const paymentStyles = [
   { color: "#ed1450", icon: CreditCard, bg: "bg-[#ed1450]/10", border: "border-rose-200" },
   { color: "#18181b", icon: Wallet, bg: "bg-zinc-100", border: "border-zinc-200" },
   { color: "#71717a", icon: Landmark, bg: "bg-zinc-100", border: "border-zinc-200" },
+  { color: "#a71037", icon: Wallet, bg: "bg-rose-50", border: "border-rose-200" },
+  { color: "#a1a1aa", icon: Landmark, bg: "bg-zinc-100", border: "border-zinc-200" },
 ]
 
 function useTooltipPosition() {
@@ -63,7 +65,7 @@ function ChartTooltip({ id, position, children }: { id: string; position: { x: n
   )
 }
 
-export function SalesChart({ summary, rangeLabel }: { summary: DashboardSummary; rangeLabel: string }) {
+export function SalesChart({ summary, rangeLabel, available }: { summary: DashboardView; rangeLabel: string; available: boolean }) {
   const chartId = useId()
   const chartRef = useRef<SVGSVGElement>(null)
   const [chartWidth, setChartWidth] = useState(580)
@@ -95,12 +97,12 @@ export function SalesChart({ summary, rangeLabel }: { summary: DashboardSummary;
     <Panel title="Rendimiento de ventas" subtitle={`Ingresos del período · ${rangeLabel}`}>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">Total facturado</span>
+          <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">Importe de ventas</span>
           <p className="mt-0.5 text-2xl font-bold tracking-tight text-zinc-900 sm:text-3xl font-gaming">
-            {money(summary.revenueCents)}
+            {available ? money(summary.revenueCents) : "—"}
           </p>
         </div>
-        <div className="group relative text-right" tabIndex={0} aria-label={`Variación: ${growth === null ? "sin base comparable" : percent.format(growth) + " %"}. Período anterior: ${money(summary.previousRevenueCents)}`}>
+        {available && <div className="group relative text-right" tabIndex={0} aria-label={`Variación: ${growth === null ? "sin base comparable" : percent.format(growth) + " %"}. Período anterior: ${money(summary.previousRevenueCents)}`}>
           <motion.span
             whileHover={{ scale: 1.05 }}
             className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold shadow-xs bg-zinc-100 text-zinc-700 border border-zinc-200"
@@ -112,7 +114,7 @@ export function SalesChart({ summary, rangeLabel }: { summary: DashboardSummary;
           <span className="eagle-detail-tooltip">
             Actual: {money(summary.revenueCents)}. Anterior: {money(summary.previousRevenueCents)}.
           </span>
-        </div>
+        </div>}
       </div>
 
       <div className="min-w-0 w-full" onMouseMove={locate} onFocusCapture={locate} onClickCapture={locate}>
@@ -130,7 +132,7 @@ export function SalesChart({ summary, rangeLabel }: { summary: DashboardSummary;
               <feDropShadow dx="0" dy="4" stdDeviation="6" floodColor="#ed1450" floodOpacity="0.3" />
             </filter>
           </defs>
-          <title id={`${chartId}-title`}>Ventas en soles. Total: {money(summary.revenueCents)}</title>
+          <title id={`${chartId}-title`}>{available ? `Ventas en soles. Total: ${money(summary.revenueCents)}` : "Ventas sin datos verificados"}</title>
 
           {/* Líneas de cuadrícula horizontal */}
           {[0, maximum / 4, maximum / 2, maximum * 3 / 4, maximum].map(value => {
@@ -227,16 +229,16 @@ export function SalesChart({ summary, rangeLabel }: { summary: DashboardSummary;
       )}
 
       <div className="mt-3 flex items-center justify-between border-t border-zinc-100 pt-3 text-xs text-zinc-500">
-        <span>Mayor venta del período: {money(Math.round(peak * 100))}</span>
-        <span>Período anterior: {money(summary.previousRevenueCents)}</span>
+        <span>Mayor importe por agrupación: {available ? money(Math.max(0, ...summary.buckets.map(bucket => bucket.amountCents))) : "—"}</span>
+        <span>Período anterior: {available ? money(summary.previousRevenueCents) : "—"}</span>
       </div>
     </Panel>
   )
 }
 
-export function PaymentsChart({ summary }: { summary: DashboardSummary }) {
+export function PaymentsChart({ summary, available }: { summary: DashboardView; available: boolean }) {
   const payments = summary.payments.map((payment, index) => ({ ...payment, ...paymentStyles[index] }))
-  const total = summary.sales.length
+  const total = summary.transactions
   const chartId = useId()
   const [active, setActive] = useState<string | null>(null)
   const { position, locate } = useTooltipPosition()
@@ -252,7 +254,7 @@ export function PaymentsChart({ summary }: { summary: DashboardSummary }) {
     <Panel title="Métodos de pago" subtitle="Distribución porcentual del período">
       <div className="relative mx-auto my-2 shrink-0" onMouseMove={locate} onFocusCapture={locate} onClickCapture={locate} style={{ width: "min(100%, 180px)", aspectRatio: "1 / 1" }}>
         <svg viewBox="0 0 200 200" width="180" height="180" role="group" aria-labelledby={`${chartId}-title`} className="block h-full w-full">
-          <title id={`${chartId}-title`}>Métodos de pago: {total} transacciones</title>
+          <title id={`${chartId}-title`}>Métodos de pago: {available ? `${total} transacciones` : "sin datos verificados"}</title>
           <circle cx="100" cy="100" r="72" fill="none" stroke="#f4f4f5" strokeWidth="22" />
           {payments.map(payment => {
             const length = total ? (payment.count / total) * circumference : 0
@@ -291,13 +293,13 @@ export function PaymentsChart({ summary }: { summary: DashboardSummary }) {
           })}
         </svg>
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-2xl font-bold tracking-tight text-zinc-900 font-gaming">{total}</span>
+          <span className="text-2xl font-bold tracking-tight text-zinc-900 font-gaming">{available ? total : "—"}</span>
           <span className="text-[10px] uppercase font-semibold tracking-wider text-zinc-400">Transacciones</span>
         </div>
       </div>
 
       <p id={`${chartId}-detail`} role="status" className={total ? "sr-only" : "mt-3 text-xs text-zinc-500"}>
-        {selected ? description(selected) : total ? "Señala un método para ver sus detalles." : "No hay pagos en este período."}
+        {!available ? "No hay datos de pago verificados." : selected ? description(selected) : total ? "Señala un método para ver sus detalles." : "No hay pagos en este período."}
       </p>
 
       {selected && position && (

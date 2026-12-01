@@ -7,17 +7,18 @@ const ruc = z.string().regex(/^\d{11}$/).refine(value => {
   return (11 - sum % 11) % 10 === Number(value[10])
 })
 const textField = z.string().trim().min(1).max(250).regex(/[^\s-]/).regex(/^[^\u0000-\u001f\u007f]+$/)
+const fiscalBuyer = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("anonymous"), identificationRequested: z.literal(false) }),
+  z.object({ kind: z.literal("dni"), number: z.string().regex(/^(?!00000000)\d{8}$/), name: textField, address: textField.optional() }),
+  z.object({ kind: z.literal("ruc"), number: ruc, name: textField, address: textField.optional() }),
+])
 const fiscalContext = z.object({
   issuedAt: z.string().datetime({ offset: true }),
   issuer: z.object({
     ruc, legalName: textField, address: textField,
     establishmentCode: z.string().regex(/^\d{4}$/),
   }),
-  customer: z.discriminatedUnion("kind", [
-    z.object({ kind: z.literal("anonymous"), identificationRequested: z.literal(false) }),
-    z.object({ kind: z.literal("dni"), number: z.string().regex(/^(?!00000000)\d{8}$/), name: textField }),
-    z.object({ kind: z.literal("ruc"), number: ruc, name: textField }),
-  ]),
+  customer: fiscalBuyer,
   products: z.array(z.object({
     productId: textField, code: textField, description: textField,
     unit: z.literal("NIU"), taxAffectation: z.literal("10"),
@@ -72,14 +73,14 @@ function wholeSoles(value: number): string {
 }
 
 // Los metadatos fiscales deben provenir de registros autorizados del backend.
-export function createBoletaBodyMapper(input: unknown): BoletaBodyMapper {
+export function prepareBoletaFiscalContext(input: unknown) {
   const parsed = fiscalContext.safeParse(input)
   if (!parsed.success) throw new ApisunatPreparationError("INVALID_FISCAL_DATA")
   const { issuer, customer, issuedAt, products } = parsed.data
   const catalog = new Map(products.map(product => [product.productId, product]))
   if (catalog.size !== products.length) throw new ApisunatPreparationError("INVALID_FISCAL_DATA")
 
-  return (sale, number) => {
+  const mapBody: BoletaBodyMapper = (sale, number) => {
     const issue = new Date(issuedAt)
     if (issuer.ruc !== number.ruc || issue.getTime() < Date.parse(sale.createdAt)
         || issue.getTime() > Date.now() || sale.totalCents === 0
@@ -148,4 +149,11 @@ export function createBoletaBodyMapper(input: unknown): BoletaBodyMapper {
       "cac:InvoiceLine": lines,
     }
   }
+  // La boleta de este flujo no utiliza domicilio del adquiriente.
+  const buyer = customer.kind === "anonymous" ? customer : { kind: customer.kind, number: customer.number, name: customer.name }
+  return { mapBody, issuedAt, issuer, buyer }
+}
+
+export function createBoletaBodyMapper(input: unknown): BoletaBodyMapper {
+  return prepareBoletaFiscalContext(input).mapBody
 }

@@ -49,7 +49,10 @@ export function TopProducts({ products }: { products: TopProduct[] }) {
   )
 }
 
-export function Profitability({ summary }: { summary: DashboardSummary }) {
+export function Profitability({ summary }: { summary?: DashboardSummary }) {
+  if (!summary) return <Panel title="Ganancia bruta y margen" subtitle="Rentabilidad comercial del período">
+    <p className="text-sm text-zinc-500">Pendiente de costos históricos confiables.</p>
+  </Panel>
   return (
     <Panel title="Ganancia bruta y margen" subtitle="Métricas de rentabilidad comercial del período">
       <dl className="space-y-4">
@@ -85,7 +88,7 @@ export function Profitability({ summary }: { summary: DashboardSummary }) {
   )
 }
 
-export function CashStatus() {
+export function CashStatus({ demo }: { demo: boolean }) {
   return (
     <Panel title="Estado de caja" subtitle="Control de turno de operaciones">
       <div className="flex items-center gap-3">
@@ -94,9 +97,9 @@ export function CashStatus() {
         </span>
         <div>
           <span className="inline-flex items-center rounded-lg bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-zinc-700 border border-zinc-200">
-            Caja Turno Mañana
+            {demo ? "Caja Turno Mañana" : "Consulta en Caja"}
           </span>
-          <p className="mt-1 text-xs text-zinc-500">Cajero activo: Jordan Rojas</p>
+          {demo && <p className="mt-1 text-xs text-zinc-500">Cajero activo: Jordan Rojas</p>}
         </div>
       </div>
       <dl className="my-5 space-y-3 text-sm border-t border-b border-zinc-100 py-4">
@@ -107,7 +110,7 @@ export function CashStatus() {
         ].map(item => (
           <div key={item.label} className="flex flex-wrap justify-between gap-2 text-xs">
             <dt className="text-zinc-500">{item.label}</dt>
-            <dd className="font-semibold text-zinc-800">{item.val}</dd>
+            <dd className="font-semibold text-zinc-800">{demo ? item.val : "—"}</dd>
           </div>
         ))}
       </dl>
@@ -123,7 +126,7 @@ export function CashStatus() {
   )
 }
 
-export function AfterSales() {
+export function AfterSales({ demo }: { demo: boolean }) {
   const indicators = [
     { status: "warranty", label: "Garantías pendientes", href: "#/garantias", icon: ShieldCheck, badge: "Garantía" },
     { status: "diagnosis", label: "Equipos en diagnóstico", href: "#/servicio-tecnico", icon: Wrench, badge: "Diagnóstico" },
@@ -145,7 +148,7 @@ export function AfterSales() {
               </span>
               <span className="flex-1 text-xs font-medium text-zinc-700">{label}</span>
               <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-bold text-zinc-800 font-gaming">
-                {demoAfterSales.filter(record => record.status === status).length}
+                {demo ? demoAfterSales.filter(record => record.status === status).length : "—"}
               </span>
               <ArrowRight size={13} className="text-zinc-400" aria-hidden="true" />
             </motion.a>

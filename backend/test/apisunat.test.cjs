@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict")
 const test = require("node:test")
-const { prepareBoleta } = require("../dist/modules/billing/apisunat-document")
+const { canonicalFiscalJson, fiscalBodySha256, prepareBoleta } = require("../dist/modules/billing/apisunat-document")
 const { createApisunatClient, readApisunatConfig } = require("../dist/modules/billing/apisunat-client")
 const { createBoletaBodyMapper } = require("../dist/modules/billing/apisunat-boleta")
 
@@ -20,6 +20,28 @@ const fileName = "20000000000-03-B001-00000001"
 const config = { environment: "DESARROLLO", personaId: "fixture-company", personaToken: "fixture-token" }
 // Objeto para probar el sobre; no representa un cuerpo fiscal APISUNAT.
 const mapBody = confirmed => ({ fixtureTotal: confirmed.totalCents })
+
+test("la serialización fiscal conserva el orden de arrays y es estable ante el orden de las propiedades", () => {
+  const first = canonicalFiscalJson({ total: 1180, items: [{ z: "á", a: 2 }, { a: 1 }] })
+  const second = canonicalFiscalJson({ items: [{ a: 2, z: "á" }, { a: 1 }], total: 1180 })
+  assert.equal(first, '{"items":[{"a":2,"z":"á"},{"a":1}],"total":1180}')
+  assert.equal(fiscalBodySha256(first), fiscalBodySha256(second))
+  assert.notEqual(fiscalBodySha256(first), fiscalBodySha256(canonicalFiscalJson({
+    items: [{ a: 1 }, { a: 2, z: "á" }], total: 1180,
+  })))
+})
+
+test("el envío persistido rechaza ausencia, hash incorrecto y transporte real", async () => {
+  const blocked = async () => assert.fail("No debe utilizar el transporte")
+  const store = { snapshotOnly: true, reserve: blocked, finish: blocked, readFiscalSnapshot: async () => null }
+  assert.throws(() => createApisunatClient({ config, store, transport: globalThis.fetch }),
+    { code: "LIVE_TRANSPORT_DISABLED" })
+  const client = createApisunatClient({ config, store, transport: blocked })
+  await assert.rejects(client.submitBoleta(sale, number), { code: "FISCAL_SNAPSHOT_REQUIRED" })
+  await assert.rejects(client.submitPersistedBoleta(sale.id, fileName), { code: "FISCAL_SNAPSHOT_REQUIRED" })
+  store.readFiscalSnapshot = async () => ({ body: '{"total":1180}', sha256: "invalid" })
+  await assert.rejects(client.submitPersistedBoleta(sale.id, fileName), { code: "FISCAL_SNAPSHOT_INVALID" })
+})
 
 const fiscalNumber = { ruc: "20000000001", series: "B123", number: "00000042" }
 const fiscal = {
@@ -64,6 +86,15 @@ test("mapea varias líneas y bloquea diferencias de redondeo con la instantánea
     tax: { ...sale.tax, baseCents: 3, igvCents: 1 },
     items: snapshot.items.map(item => ({ ...item, unitPriceCents: 1, subtotalCents: 2 })) }
   assert.throws(() => mapFiscal(mismatch, context), { code: "TAX_ROUNDING_MISMATCH" })
+})
+
+test("conserva importes pequeños cuando la línea y la cabecera coinciden", () => {
+  const snapshot = { ...sale, subtotalCents: 2, totalCents: 2, amountPaidCents: 2, changeCents: 0,
+    items: [{ ...sale.items[0], unitPriceCents: 1, subtotalCents: 2 }],
+    tax: { ...sale.tax, baseCents: 2, igvCents: 0 } }
+  const body = mapFiscal(snapshot).documentBody
+  assert.equal(body["cac:LegalMonetaryTotal"]["cbc:PayableAmount"]._text, 0.02)
+  assert.equal(body["cac:TaxTotal"]["cbc:TaxAmount"]._text, 0)
 })
 
 test("exige datos fiscales reales y comprador identificado cuando corresponde", () => {
@@ -175,6 +206,11 @@ test("solo admite configuración de desarrollo y nunca envía sin validador fisc
   assert.deepEqual(readApisunatConfig(env), config)
   assert.throws(() => readApisunatConfig({ ...env, APISUNAT_ENVIRONMENT: "PRODUCCIÓN" }), { code: "INVALID_CONFIG" })
   assert.throws(() => readApisunatConfig({}), { code: "INVALID_CONFIG" })
+  assert.throws(() => readApisunatConfig({ ...env, APISUNAT_PERSONA_TOKEN: undefined }), { code: "INVALID_CONFIG" })
+  for (const invalid of ["", "  ", " fixture-token", "fixture-token\n", "fixture token"]) {
+    assert.throws(() => readApisunatConfig({ ...env, APISUNAT_PERSONA_TOKEN: invalid }),
+      error => error.code === "INVALID_CONFIG" && error.message === "INVALID_CONFIG" && !error.cause)
+  }
   let calls = 0
   const client = createApisunatClient({
     config, transport: async () => { calls++; throw new Error("unexpected") },

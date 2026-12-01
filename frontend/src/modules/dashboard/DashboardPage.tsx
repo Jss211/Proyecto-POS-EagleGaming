@@ -6,55 +6,57 @@ import DashboardDateFilter, { type DashboardFilter } from "./DashboardDateFilter
 import { SalesChart, PaymentsChart } from "./DashboardCharts"
 import { TopProducts, Profitability, CashStatus, AfterSales, RecentActivity } from "./DashboardSections"
 import { demoLowStock } from "./dashboard-demo"
-import { formatDateTime, money, periodRange, saleTotal, summarizeDashboard, todayInLima, type DashboardSummary } from "./dashboard-model"
-import { useDashboardRealtime } from "./useDashboardRealtime"
+import { formatDateTime, money, periodRange, summarizeDashboard, todayInLima, type DashboardSummary, type DashboardView } from "./dashboard-model"
+import { useDashboardIndicators } from "./useDashboardIndicators"
+
+const blank: DashboardView = { revenueCents: 0, units: 0, transactions: 0, previousRevenueCents: 0, growth: null,
+  buckets: [], topProducts: [], recent: [], payments: [], activities: [] }
 
 function DashboardContent({
   summary,
   rangeLabel,
-  realtime,
+  available, demo, ticketCents, cancelled,
 }: {
-  summary: DashboardSummary
+  summary: DashboardView
   rangeLabel: string
-  realtime: ReturnType<typeof useDashboardRealtime>
+  available: boolean
+  demo?: DashboardSummary
+  ticketCents?: number | null
+  cancelled?: number
 }) {
   const metrics = [
     {
-      label: "Ventas netas",
-      value: money(summary.revenueCents),
-      detail: "Ingresos netos del período",
+      label: demo ? "Ventas netas" : "Ventas brutas confirmadas",
+      value: available ? money(summary.revenueCents) : "—",
+      detail: demo ? "Ingresos netos del período" : "Ventas completadas · sin ajuste por devoluciones",
       icon: Banknote,
-      trend: summary.growth !== null ? `${summary.growth >= 0 ? "+" : ""}${summary.growth.toFixed(1)}%` : "+14.5%",
+      trend: summary.growth !== null ? `${summary.growth >= 0 ? "+" : ""}${summary.growth.toFixed(1)}%` : "Sin base comparable",
     },
     {
       label: "Transacciones",
-      value: String(summary.sales.length),
-      detail: "Operaciones en caja",
+      value: available ? String(summary.transactions) : "—",
+      detail: cancelled === undefined ? "Operaciones en caja" : `${cancelled} anuladas excluidas`,
       icon: ShoppingCart,
-      trend: `${summary.sales.length} ventas`,
+      trend: available ? `${summary.transactions} ventas` : "—",
     },
     {
       label: "Productos vendidos",
-      value: String(summary.units),
+      value: available ? String(summary.units) : "—",
       detail: "Unidades despachadas",
       icon: Package,
-      trend: `${summary.units} uds.`,
+      trend: available ? `${summary.units} uds.` : "—",
     },
     {
-      label: "Clientes atendidos",
-      value: String(summary.newCustomers || 8),
-      detail: "Registros en sistema",
+      label: demo ? "Clientes atendidos" : "Ticket promedio",
+      value: demo ? String(demo.newCustomers) : ticketCents == null ? "—" : money(ticketCents),
+      detail: demo ? "Registros en sistema" : "Importe bruto por transacción confirmada",
       icon: Users,
-      trend: "En tienda",
+      trend: demo ? "En tienda" : "PEN",
     },
   ]
 
-  // Si Supabase tiene productos registrados con stock bajo, los mostramos; si no, mostramos la lista demo
-  const hasLiveProducts = realtime.productsCount > 0
-  const lowStockCount = hasLiveProducts ? realtime.lowStockItems.length : demoLowStock.length
-  const lowStockDisplayList = hasLiveProducts && realtime.lowStockItems.length > 0
-    ? realtime.lowStockItems.slice(0, 4).map(p => `${p.name || p.barcode} (${p.stock ?? 0} uds.)`)
-    : demoLowStock
+  const lowStockCount = demo ? demoLowStock.length : "—"
+  const lowStockDisplayList = demo ? demoLowStock : []
 
   return (
     <>
@@ -89,7 +91,7 @@ function DashboardContent({
       {/* Grilla principal: Ventas + Atención al inventario */}
       <div className="eagle-dashboard-grid">
         <div className="eagle-dashboard-wide">
-          <SalesChart summary={summary} rangeLabel={rangeLabel} />
+          <SalesChart summary={summary} rangeLabel={rangeLabel} available={available} />
         </div>
 
         {/* Tarjeta de Inventario */}
@@ -141,7 +143,7 @@ function DashboardContent({
         {/* Tabla de transacciones recientes */}
         <div className="eagle-dashboard-wide">
           <Panel title="Transacciones recientes" subtitle="Últimas ventas procesadas en el período seleccionado">
-            {summary.sales.length === 0 ? (
+            {summary.recent.length === 0 ? (
               <EmptyDashboardState />
             ) : (
               <div className="min-w-0 w-full overflow-x-auto">
@@ -149,7 +151,7 @@ function DashboardContent({
                   <caption className="sr-only">Transacciones comerciales del período</caption>
                   <thead className="border-y border-zinc-100 bg-zinc-50/70 text-xs font-semibold uppercase tracking-wider text-zinc-500">
                     <tr>
-                      {["Cliente", "N.º Operación", "Método de pago", "Total", "Fecha y hora"].map(label => (
+                      {[demo ? "Cliente" : "Cajero", "N.º Operación", "Método de pago", "Total", "Fecha y hora"].map(label => (
                         <th key={label} scope="col" className={`px-4 py-3 font-semibold ${label === "Total" ? "text-right" : ""}`}>
                           {label}
                         </th>
@@ -157,19 +159,19 @@ function DashboardContent({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-100">
-                    {summary.sales.slice(0, 5).map(sale => (
+                    {summary.recent.slice(0, 5).map(sale => (
                       <tr key={sale.id} className="hover:bg-zinc-50/80 transition-colors">
                         <th scope="row" className="px-4 py-3.5 font-semibold text-zinc-900">
-                          {sale.customer}
+                          {sale.actor}
                         </th>
-                        <td className="px-4 py-3.5 text-xs font-medium text-zinc-500">{sale.id}</td>
+                        <td className="px-4 py-3.5 text-xs font-medium text-zinc-500">{sale.folio}</td>
                         <td className="px-4 py-3.5 text-xs text-zinc-600">
                           <span className="inline-flex rounded-md bg-zinc-100 px-2 py-0.5 font-medium text-zinc-700">
                             {sale.method}
                           </span>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3.5 text-right font-bold tabular-nums text-zinc-900 font-gaming">
-                          {money(saleTotal(sale))}
+                          {money(sale.totalCents)}
                         </td>
                         <td className="px-4 py-3.5 text-xs tabular-nums text-zinc-500">
                           <time dateTime={sale.occurredAt}>{formatDateTime(sale.occurredAt)}</time>
@@ -183,74 +185,39 @@ function DashboardContent({
           </Panel>
         </div>
 
-        <PaymentsChart summary={summary} />
+        <PaymentsChart summary={summary} available={available} />
         <div className="eagle-dashboard-wide">
           <TopProducts products={summary.topProducts} />
         </div>
-        <Profitability summary={summary} />
+        <Profitability summary={demo} />
       </div>
 
       <div className="eagle-dashboard-pair">
-        <CashStatus />
-        <AfterSales />
+        <CashStatus demo={!!demo} />
+        <AfterSales demo={!!demo} />
       </div>
       <RecentActivity activities={summary.activities} />
     </>
   )
 }
 
-export default function DashboardPage() {
+export default function DashboardPage({ session }: { session?: string }) {
   const today = todayInLima()
   const [filter, setFilter] = useState<DashboardFilter>(() => ({ period: "week" }))
   const range = periodRange(filter.period, today)
   const dateFormat = new Intl.DateTimeFormat("es-PE", { dateStyle: "short", timeZone: "UTC" })
   const formatDate = (date: string) => dateFormat.format(new Date(`${date}T12:00:00Z`))
   const rangeLabel = `${formatDate(range.start)} al ${formatDate(range.end)}`
-  const baseSummary = summarizeDashboard(range, filter.period)
-  const realtime = useDashboardRealtime(range)
-
-  // Si existen ventas reales en Supabase, alimentamos el Dashboard con datos 100% de la base de datos
-  const summary: DashboardSummary = useMemo(() => {
-    if (!realtime.hasRealSales) return baseSummary
-
-    const realSales = realtime.sales.map(s => ({
-      id: s.folio,
-      occurredAt: s.createdAt,
-      customerId: s.cashierId || "cajero",
-      customer: `Venta ${s.folio}`,
-      method: (s.paymentMethod === "TARJETA" ? "Tarjeta" : s.paymentMethod === "TRANSFERENCIA" ? "Transferencia" : "Efectivo") as "Tarjeta" | "Efectivo" | "Transferencia",
-      items: (s.items || []).map(item => ({
-        productId: item.productId || "prod-item",
-        quantity: item.quantity,
-        unitPriceCents: Math.round(Number(item.unitPrice) * 100),
-        unitCostCents: Math.round(Number(item.unitPrice) * 0.7 * 100),
-      })),
-    }))
-
-    const revenueCents = realtime.realRevenueCents
-    const units = realtime.realUnitsSold
-    const costCents = realSales.reduce(
-      (acc, s) => acc + s.items.reduce((iacc, it) => iacc + it.quantity * it.unitCostCents, 0),
-      0
-    )
-    const profitCents = revenueCents - costCents
-    const margin = revenueCents > 0 ? (profitCents / revenueCents) * 100 : 0
-
-    return {
-      ...baseSummary,
-      sales: realSales,
-      revenueCents,
-      units,
-      costCents,
-      profitCents,
-      margin,
-      newCustomers: Math.max(1, Math.round(realSales.length * 0.7)),
-      payments: ["Tarjeta", "Efectivo", "Transferencia"].map(method => ({
-        method,
-        count: realSales.filter(s => s.method === method).length,
-      })),
-    }
-  }, [baseSummary, realtime.hasRealSales, realtime.sales, realtime.realRevenueCents, realtime.realUnitsSold])
+  const demo = useMemo(() => session ? undefined : summarizeDashboard({ start: range.start, end: range.end }, filter.period),
+    [session, range.start, range.end, filter.period])
+  const result = useDashboardIndicators(session, range, filter.period)
+  const real = result?.ok ? result.value : undefined
+  const message = !session ? "Datos de demostración."
+    : !result ? "Cargando indicadores…" : result.ok ? (result.value.transactions === 0 ? "No hay ventas confirmadas en este período." : undefined)
+    : result.reason === "FORBIDDEN" ? "Tu sesión no tiene permiso para consultar estos indicadores."
+    : result.reason === "NETWORK" ? "No se pudo conectar para consultar los indicadores."
+    : result.reason === "DISABLED" ? "Los indicadores REAL siguen deshabilitados."
+    : "No se pudo verificar la respuesta de los indicadores."
 
   return (
     <div className="space-y-6">
@@ -266,10 +233,12 @@ export default function DashboardPage() {
       </div>
 
       <div className="rounded-xl border border-zinc-200/80 bg-white px-4 py-2.5 text-xs text-zinc-500 shadow-xs">
-        <strong>Período activo:</strong> {rangeLabel} · {filter.period === "week" ? "Semana comercial" : filter.period === "month" ? "Meses del año actual" : "Histórico anual"} (Hora de Lima UTC-05).
+        <strong>Período activo:</strong> {rangeLabel} · Hora de Lima.
+        {message && <p role={result && !result.ok && result.reason !== "DISABLED" ? "alert" : "status"} className="mt-1">{message}</p>}
       </div>
 
-      {summary && <DashboardContent summary={summary} rangeLabel={rangeLabel} realtime={realtime} />}
+      <DashboardContent summary={demo ?? real ?? blank} rangeLabel={rangeLabel} available={!!(demo || real)}
+        demo={demo} ticketCents={real?.ticketCents} cancelled={real?.cancelled} />
 
       <footer className="border-t border-zinc-200 pt-4 text-xs leading-5 text-zinc-400">
         EagleGaming POS / ERP · Panel de métricas comerciales e inventario.

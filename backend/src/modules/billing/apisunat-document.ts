@@ -1,4 +1,18 @@
+import { createHash } from "node:crypto"
 import { z } from "zod"
+
+export function canonicalFiscalJson(value: unknown): string {
+  if (Array.isArray(value)) return "[" + value.map(canonicalFiscalJson).join(",") + "]"
+  if (value && typeof value === "object") {
+    const object = value as Record<string, unknown>
+    return "{" + Object.keys(object).sort().map(key => JSON.stringify(key) + ":" + canonicalFiscalJson(object[key])).join(",") + "}"
+  }
+  const serialized = JSON.stringify(value)
+  if (serialized === undefined) throw new ApisunatPreparationError("INVALID_BODY")
+  return serialized
+}
+
+export const fiscalBodySha256 = (body: string) => createHash("sha256").update(body, "utf8").digest("hex")
 
 const cents = z.number().int().min(0).max(9_999_999_999)
 export const roundIgvBaseCents = (gross: bigint) => (gross * 100n + 59n) / 118n
@@ -46,6 +60,12 @@ const boletaNumberSchema = z.object({
 export type ConfirmedSale = z.infer<typeof confirmedSaleSchema>
 export type BoletaNumber = z.infer<typeof boletaNumberSchema>
 
+export function readConfirmedSale(snapshot: unknown): ConfirmedSale {
+  const sale = confirmedSaleSchema.safeParse(snapshot)
+  if (!sale.success) throw new ApisunatPreparationError("INVALID_SALE")
+  return sale.data
+}
+
 export function parseBoletaFileName(fileName: string): BoletaNumber | null {
   const match = /^(\d{11})-03-(B[A-Z0-9]{3})-((?!00000000)\d{8})$/.exec(fileName)
   return match ? { ruc: match[1], series: match[2], number: match[3] } : null
@@ -56,21 +76,20 @@ export type BoletaBodyMapper = (sale: ConfirmedSale, number: BoletaNumber) => Re
 
 export class ApisunatPreparationError extends Error {
   constructor(readonly code: "INVALID_SALE" | "INVALID_NUMBER" | "BODY_NOT_READY" | "INVALID_BODY"
-    | "INVALID_FISCAL_DATA" | "TAX_ROUNDING_MISMATCH") {
+    | "INVALID_FISCAL_DATA" | "TAX_ROUNDING_MISMATCH" | "BUYER_NOT_VERIFIED") {
     super(code)
   }
 }
 
 export function prepareBoleta(saleSnapshot: unknown, fiscalNumber: unknown, mapBody?: BoletaBodyMapper) {
-  const sale = confirmedSaleSchema.safeParse(saleSnapshot)
-  if (!sale.success) throw new ApisunatPreparationError("INVALID_SALE")
+  const sale = readConfirmedSale(saleSnapshot)
   const number = boletaNumberSchema.safeParse(fiscalNumber)
   if (!number.success) throw new ApisunatPreparationError("INVALID_NUMBER")
   if (!mapBody) throw new ApisunatPreparationError("BODY_NOT_READY")
 
   let documentBody: unknown
   try {
-    documentBody = JSON.parse(JSON.stringify(mapBody(sale.data, number.data)))
+    documentBody = JSON.parse(JSON.stringify(mapBody(sale, number.data)))
   } catch (error) {
     if (error instanceof ApisunatPreparationError) throw error
     throw new ApisunatPreparationError("INVALID_BODY")
@@ -81,7 +100,7 @@ export function prepareBoleta(saleSnapshot: unknown, fiscalNumber: unknown, mapB
   }
   const { ruc, series, number: sequence } = number.data
   return {
-    saleId: sale.data.id,
+    saleId: sale.id,
     fileName: `${ruc}-03-${series}-${sequence}`,
     documentBody: documentBody as Record<string, unknown>,
   }

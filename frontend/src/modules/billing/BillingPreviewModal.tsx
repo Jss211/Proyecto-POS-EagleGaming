@@ -1,7 +1,7 @@
 import { COMPANY_LOGO_URL } from "@/lib/company"
 import { useEffect, useRef, useState } from "react"
 import "./billing-print.css"
-import { prepareTicketPrint, type TicketPrintJob } from "./billing-ticket-print"
+import { useBrowserTicketPrint } from "./useBrowserTicketPrint"
 import { AnimatePresence, motion } from "framer-motion"
 import {
   Ban,
@@ -33,8 +33,6 @@ import BillingEscPosControls from "./BillingEscPosControls"
 
 export type PreviewFormat = "ticket" | "a4"
 
-const ticketPrintInstructions = "Selecciona LOPEN POS-80, escala 100 % y desactiva encabezados y pies. Si el formato de 80 × 200 mm corta el ticket, selecciona papel continuo de 80 mm o un formulario de 80 mm con longitud suficiente en el controlador gráfico de la impresora."
-
 interface BillingPreviewModalProps {
   invoice: DemoInvoice | null
   initialFormat?: PreviewFormat
@@ -52,48 +50,18 @@ export default function BillingPreviewModal({
 }: BillingPreviewModalProps) {
   const [format, setFormat] = useState<PreviewFormat>(initialFormat)
   const [copied, setCopied] = useState(false)
-  const [printing, setPrinting] = useState(false)
+  const [simulatingPrint, setPrinting] = useState(false)
   const [printDone, setPrintDone] = useState(false)
-  const [ticketPrintNotice, setTicketPrintNotice] = useState<string | null>(null)
   const ticketRef = useRef<HTMLDivElement>(null)
   const ticketPreviewRef = useRef<HTMLDivElement>(null)
-  const printJobRef = useRef<TicketPrintJob | null>(null)
-  const preparingPrintRef = useRef<symbol | null>(null)
+  const printJob = useBrowserTicketPrint(invoice)
+  const printing = simulatingPrint || printJob.busy
 
   useEffect(() => {
-    const finishPrint = () => {
-      if (!printJobRef.current) return
-      const height = printJobRef.current.pageHeightMm.toLocaleString("es-PE")
-      printJobRef.current.dispose()
-      printJobRef.current = null
-      document.body.classList.remove("billing-ticket-printing")
-      setPrinting(false)
-      setTicketPrintNotice(`El cuadro de impresión se cerró. Formato solicitado: 80 × ${height} mm. El navegador no confirma si el ticket se imprimió o si cancelaste la impresión. ${ticketPrintInstructions}`)
-    }
-    const media = window.matchMedia("print")
-    const onMediaChange = (event: MediaQueryListEvent) => { if (!event.matches) finishPrint() }
-    window.addEventListener("afterprint", finishPrint)
-    media.addEventListener("change", onMediaChange)
-    return () => {
-      window.removeEventListener("afterprint", finishPrint)
-      media.removeEventListener("change", onMediaChange)
-      preparingPrintRef.current = null
-      printJobRef.current?.dispose()
-      printJobRef.current = null
-      document.body.classList.remove("billing-ticket-printing")
-    }
-  }, [])
-
-  useEffect(() => {
-    preparingPrintRef.current = null
-    printJobRef.current?.dispose()
-    printJobRef.current = null
-    document.body.classList.remove("billing-ticket-printing")
     setFormat(initialFormat)
     setCopied(false)
     setPrinting(false)
     setPrintDone(false)
-    setTicketPrintNotice(null)
   }, [invoice, initialFormat])
 
   useEffect(() => {
@@ -142,34 +110,9 @@ export default function BillingPreviewModal({
   }
 
   const handlePrint = async () => {
-    if (printing || printJobRef.current || preparingPrintRef.current) return
-    // Preserve the existing A4 demonstration; only thermal tickets use physical printing.
+    if (printing) return
     if (format !== "ticket") { handleSimulatePrint(); return }
-    if (!invoice || !ticketPreviewRef.current) return
-    const request = Symbol("ticket-print")
-    preparingPrintRef.current = request
-    setPrinting(true)
-    setPrintDone(false)
-    setTicketPrintNotice("Preparando el ticket completo a su ancho imprimible, sin modificar la venta DEMO.")
-    let job: TicketPrintJob | undefined
-    try {
-      job = await prepareTicketPrint(ticketPreviewRef.current)
-      // Closing/changing the preview while fonts load must not print an old receipt.
-      if (preparingPrintRef.current !== request) { job.dispose(); return }
-      preparingPrintRef.current = null
-      printJobRef.current = job
-      document.body.classList.add("billing-ticket-printing")
-      setTicketPrintNotice(`Formato solicitado: 80 × ${job.pageHeightMm.toLocaleString("es-PE")} mm. ${ticketPrintInstructions}`)
-      window.print()
-    } catch {
-      job?.dispose()
-      if (preparingPrintRef.current !== request && printJobRef.current !== job) return
-      preparingPrintRef.current = null
-      printJobRef.current = null
-      document.body.classList.remove("billing-ticket-printing")
-      setPrinting(false)
-      setTicketPrintNotice("No se pudo abrir la impresión del navegador. No se confirmó ninguna impresión; puedes volver a intentarlo.")
-    }
+    if (invoice) await printJob.print(ticketPreviewRef.current)
   }
 
   return (
@@ -286,7 +229,7 @@ export default function BillingPreviewModal({
                 </motion.div>
               )}
             </AnimatePresence>
-            {format === "ticket" && ticketPrintNotice && <p role="status" className="border-b border-zinc-200 bg-white px-5 py-3 text-xs leading-5 text-zinc-600">{ticketPrintNotice}</p>}
+            {format === "ticket" && printJob.notice && <p role="status" className="border-b border-zinc-200 bg-white px-5 py-3 text-xs leading-5 text-zinc-600">{printJob.notice}</p>}
 
             {/* Preview Canvas */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-8">
@@ -512,7 +455,7 @@ export default function BillingPreviewModal({
                   className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#ed1450] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#d01046] disabled:opacity-60"
                 >
                   <Printer size={15} aria-hidden="true" />
-                  {printing ? format === "ticket" ? preparingPrintRef.current ? "Preparando impresión..." : "Cuadro de impresión abierto..." : "Imprimiendo..." : format === "ticket" ? "Imprimir ticket DEMO" : "Imprimir A4 DEMO"}
+                  {printing ? format === "ticket" ? printJob.phase === "preparing" ? "Preparando impresión..." : "Cuadro de impresión abierto..." : "Imprimiendo..." : format === "ticket" ? "Imprimir ticket DEMO" : "Imprimir A4 DEMO"}
                 </button>
               </div>
             </div>

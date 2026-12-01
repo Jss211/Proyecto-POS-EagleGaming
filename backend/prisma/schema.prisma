@@ -73,6 +73,7 @@ enum MovementType {
 }
 
 model InventoryMovement {
+  // HU-VENT-02 administra saleItemId en SQL. Modelarlo requiere coordinar el despliegue del cliente.
   id        String       @id @default(uuid())
   productId String
   type      MovementType
@@ -138,7 +139,7 @@ model Sale {
   change        Decimal       @default(0) @db.Decimal(10, 2) // Vuelto
   paymentMethod PaymentMethod @default(EFECTIVO)
   status        SaleStatus    @default(COMPLETADA)
-  createdAt     DateTime      @default(now())
+  createdAt     DateTime      @default(now()) @db.Timestamp(3) // confirm_sale guarda UTC sin zona
 
   cashier Profile            @relation(fields: [cashierId], references: [id])
   shift   CashRegisterShift? @relation(fields: [shiftId], references: [id])

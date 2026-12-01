@@ -33,6 +33,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+.billing-ticket-row:has(.billing-ticket-number) {
+  grid-template-columns: minmax(0, 9fr) minmax(max-content, 11fr);
+}
+
+.billing-ticket-number {
+  white-space: nowrap;
+}
+
 .billing-ticket-details {
   margin-top: 2.5mm;
 }

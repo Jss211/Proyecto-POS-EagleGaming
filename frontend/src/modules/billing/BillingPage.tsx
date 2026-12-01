@@ -39,6 +39,7 @@ import BillingPreviewModal, { type PreviewFormat } from "./BillingPreviewModal"
 import BillingEmitModal from "./BillingEmitModal"
 import BillingSeriesPanel from "./BillingSeriesPanel"
 import BillingVoidModal from "./BillingVoidModal"
+import BillingDevelopmentSection, { type DevelopmentDocumentRow } from "./BillingDevelopmentSection"
 
 type BillingTab = "comprobantes" | "series"
 type TypeFilter = "ALL" | DocumentType
@@ -52,7 +53,10 @@ const TYPE_FILTERS: { id: TypeFilter; label: string }[] = [
   { id: "NOTA_CREDITO", label: "Notas de crédito" },
 ]
 
-export default function BillingPage({ onEmitterChange }: { onEmitterChange: (emitter: BillingEmitterConfig) => void }) {
+export default function BillingPage({ onEmitterChange, developmentRows }: {
+  onEmitterChange: (emitter: BillingEmitterConfig) => void
+  developmentRows?: readonly DevelopmentDocumentRow[]
+}) {
   const [store, setStore] = useState(loadBillingStore)
   const [tab, setTab] = useState<BillingTab>("comprobantes")
   const [query, setQuery] = useState("")
@@ -225,6 +229,8 @@ export default function BillingPage({ onEmitterChange }: { onEmitterChange: (emi
             </motion.button>
           </div>
         </motion.div>
+
+        <BillingDevelopmentSection rows={developmentRows} />
 
         {/* Action Toast Banner */}
         <AnimatePresence>

@@ -43,7 +43,7 @@ export default function ErpWorkspace({ account }: { account?: ErpAccount }) {
 
   return <ErpLayout selectedModule={selectedModule} account={account} tradeName={company.tradeName}>
     {moduleId === "dashboard" ? (
-      <DashboardPage />
+      <DashboardPage session={account?.sessionIdentity} />
     ) : moduleId === "ventas" ? (
       DemoSalesPage && !account ? <Suspense fallback={<p role="status">Cargando vista de desarrollo…</p>}><DemoSalesPage company={company} /></Suspense> : <RealSalesPage key={account?.sessionIdentity} accountEmail={account?.email} sessionIdentity={account?.sessionIdentity} />
     ) : moduleId === "productos" ? (
@@ -53,7 +53,7 @@ export default function ErpWorkspace({ account }: { account?: ErpAccount }) {
     ) : moduleId === "facturacion" ? (
       <BillingPage onEmitterChange={setCompany} />
     ) : moduleId === "caja" ? (
-      <CashRegisterPage cashierEmail={account?.email} />
+      <CashRegisterPage key={account?.sessionIdentity} cashierEmail={account?.email} sessionIdentity={account?.sessionIdentity} />
     ) : moduleId === "garantias" ? (
       <WarrantiesPage />
     ) : moduleId === "servicio-tecnico" ? (

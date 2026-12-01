@@ -36,8 +36,10 @@ import {
 import CashOpenModal from "./CashOpenModal"
 import CashMovementModal from "./CashMovementModal"
 import CashCloseModal from "./CashCloseModal"
+import RealCashControls from "./RealCashControls"
 
-export default function CashRegisterPage({ cashierEmail = "jordanpmrojasbazan@gmail.com" }: { cashierEmail?: string }) {
+export default function CashRegisterPage({ cashierEmail = "jordanpmrojasbazan@gmail.com", sessionIdentity }:
+  { cashierEmail?: string; sessionIdentity?: string }) {
   const [activeShift, setActiveShift] = useState<CashShift | null>(loadActiveShift)
   const [movements, setMovements] = useState<CashMovement[]>(loadMovements)
   const [shiftHistory, setShiftHistory] = useState<CashShift[]>(loadShiftHistory)
@@ -168,6 +170,8 @@ export default function CashRegisterPage({ cashierEmail = "jordanpmrojasbazan@gm
         )}
       </AnimatePresence>
 
+      {sessionIdentity && <RealCashControls session={sessionIdentity} />}
+      <p className="text-sm text-zinc-600">Caja DEMO · Los turnos y movimientos se guardan en este navegador.</p>
       {/* Banner de Estado del Turno de Caja */}
       {activeShift ? (
         <div className="rounded-2xl border border-zinc-200 bg-zinc-900 text-white p-6 shadow-md">

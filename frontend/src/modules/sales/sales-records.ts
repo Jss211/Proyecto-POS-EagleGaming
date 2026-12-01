@@ -26,6 +26,30 @@ export interface DemoQuote extends RecordTotals {
 }
 export interface DemoStore { version: 1; nextSaleNumber: number; nextQuoteNumber: number; sales: DemoSale[]; quotes: DemoQuote[] }
 
+export interface RealSaleRow {
+  id: string
+  folio: string
+  cashierId: string
+  createdAt: string
+  status: "COMPLETADA" | "ANULADA"
+  totalCents: number
+}
+export interface RealSaleDetail extends RealSaleRow {
+  paymentMethod: string
+  amountPaidCents: number
+  changeCents: number
+  subtotalCents: number | null
+  tax: { baseCents: number; igvCents: number; inclusive: true; rateBasisPoints: number } | null
+  lines: { id: string; productId: string; catalogName: string | null; quantity: number; unitPriceCents: number; subtotalCents: number }[]
+}
+export interface RealHistoryFilters {
+  folio: string
+  from: string
+  until: string
+  cashierId: string
+  status: "" | RealSaleRow["status"]
+}
+
 export function snapshotCart(summary: CartSummary) {
   if (!summary.lines.length || summary.cartError || summary.discountError) throw new Error(summary.cartError ?? summary.discountError ?? "Agrega al menos un producto.")
   const lines = summary.lines.map(line => ({ productId: line.id, name: line.name, sku: line.sku, quantity: line.quantity, unitPriceCents: line.priceCents }))

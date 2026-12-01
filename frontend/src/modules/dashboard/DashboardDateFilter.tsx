@@ -5,6 +5,9 @@ import type { Period } from "./dashboard-model"
 export interface DashboardFilter { period: Period }
 
 const periods: { id: Period; label: string }[] = [
+  { id: "today", label: "Hoy" },
+  { id: "last7", label: "Últimos 7 días" },
+  { id: "last30", label: "Últimos 30 días" },
   { id: "week", label: "Semanal" },
   { id: "month", label: "Mensual" },
   { id: "year", label: "Anual" },
@@ -17,7 +20,7 @@ export default function DashboardDateFilter({ filter, onChange }: { filter: Dash
         <Calendar size={14} className="text-[#ed1450]" aria-hidden="true" />
         <span className="hidden sm:inline">Período</span>
       </span>
-      <div className="flex items-center gap-1" role="tablist" aria-label="Filtro de período del dashboard">
+      <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Filtro de período del dashboard">
         {periods.map(item => {
           const isActive = filter.period === item.id
           return (

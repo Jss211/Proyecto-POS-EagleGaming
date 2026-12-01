@@ -1,5 +1,4 @@
-import { forwardRef, type ReactNode } from "react"
-import { COMPANY_LOGO_URL } from "@/lib/company"
+import { forwardRef } from "react"
 import { normalizePrintText as printText } from "@/utils/normalize-print-text"
 import {
   DOCUMENT_TYPE_META,
@@ -10,6 +9,7 @@ import {
   type DemoInvoice,
 } from "./billing-model"
 import { DemoBarcodeSvg, DemoQrSvg } from "./BillingSvgGraphics"
+import { ThermalTicketPaper, TicketRow } from "./ThermalTicketLayout"
 
 export const DEMO_DISCLAIMER = "COMPROBANTE DEMOSTRATIVO - SIN VALIDEZ TRIBUTARIA"
 
@@ -28,34 +28,18 @@ export function billingLineAmounts(invoice: DemoInvoice, item: DemoInvoice["item
   return { unit, total: unit * item.quantity }
 }
 
-function TicketRow({ label, children, emphasis = false }: { label: string; children: ReactNode; emphasis?: boolean }) {
-  return (
-    <div className={emphasis ? "billing-ticket-row billing-ticket-total billing-ticket-emphasis font-bold" : "billing-ticket-row"}>
-      <dt>{label}</dt>
-      <dd>{children}</dd>
-    </div>
-  )
-}
-
 export default forwardRef<HTMLDivElement, { invoice: DemoInvoice; emitter: BillingEmitterConfig }>(
   function BillingThermalTicket({ invoice, emitter }, ref) {
     const phone = printText(emitter.phone)
     const docNumber = printText(invoice.customerDocNumber)
     return (
-      <div ref={ref} className="billing-ticket-paper bg-white font-mono text-zinc-800">
-        <header className="billing-ticket-block text-center">
-          <img
-            src={COMPANY_LOGO_URL}
-            className="billing-ticket-logo"
-            alt=""
-            onError={event => { event.currentTarget.style.display = "none" }}
-          />
+      <ThermalTicketPaper ref={ref} header={<>
           <p className="font-bold">{printText(emitter.tradeName)}</p>
           <p>{printText(emitter.businessName)}</p>
           <p>RUC DEMO {printText(emitter.ruc)}</p>
           <p>DIRECCION: {printText(emitter.address)}</p>
           {phone && <p>TEL: {phone}</p>}
-        </header>
+        </>}>
 
         <section className="billing-ticket-section">
           <div className="billing-ticket-block text-center font-bold">
@@ -108,7 +92,7 @@ export default forwardRef<HTMLDivElement, { invoice: DemoInvoice; emitter: Billi
             <p className="mt-2 font-bold">{DEMO_DISCLAIMER}</p>
           </div>
         </div>
-      </div>
+      </ThermalTicketPaper>
     )
   },
 )

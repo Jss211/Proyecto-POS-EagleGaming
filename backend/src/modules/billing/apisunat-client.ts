@@ -1,13 +1,10 @@
 import { z } from "zod"
-import { parseBoletaFileName, prepareBoleta, type BoletaBodyMapper } from "./apisunat-document"
+import { fiscalBodySha256, parseBoletaFileName, prepareBoleta, type BoletaBodyMapper } from "./apisunat-document"
+import { apisunatCredentials, type ApisunatConfig } from "./apisunat-config"
+export { readApisunatConfig, type ApisunatConfig } from "./apisunat-config"
 
 const origin = "https://back.apisunat.com"
 const deadlineMs = 10_000
-const credentials = z.object({
-  environment: z.literal("DESARROLLO"),
-  personaId: z.string().trim().min(1),
-  personaToken: z.string().trim().min(1),
-})
 const documentId = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/)
 const acceptance = z.object({ status: z.literal("PENDIENTE"), documentId })
 const providerError = z.object({ status: z.literal("ERROR"), error: z.record(z.unknown()) })
@@ -21,7 +18,6 @@ const documentStatus = z.object({
   notes: z.array(z.unknown()).optional(),
 })
 
-export type ApisunatConfig = z.infer<typeof credentials>
 type Acceptance = z.infer<typeof acceptance>
 export type SubmissionOutcome = Acceptance | { status: "UNCERTAIN" | "SUBMISSION_ERROR" }
 export type ProviderStatus = z.infer<typeof documentStatus>["status"]
@@ -47,24 +43,20 @@ export interface ReconciliationStore extends SubmissionStore {
   recordStatus(key: SubmissionKey, observation: StatusObservation): Promise<boolean>
 }
 
+export interface FiscalSubmissionStore extends SubmissionStore {
+  snapshotOnly: boolean
+  readFiscalSnapshot(key: SubmissionKey): Promise<{ body: string; sha256: string } | null>
+}
+
 export class ApisunatClientError extends Error {
   constructor(
     readonly code: "INVALID_CONFIG" | "DUPLICATE_SUBMISSION" | "STORE_ERROR"
-      | "SUBMISSION_ERROR" | "UNCERTAIN" | "INVALID_DOCUMENT_ID" | "STATUS_ERROR",
+      | "SUBMISSION_ERROR" | "UNCERTAIN" | "INVALID_DOCUMENT_ID" | "STATUS_ERROR"
+      | "FISCAL_SNAPSHOT_REQUIRED" | "FISCAL_SNAPSHOT_INVALID" | "LIVE_TRANSPORT_DISABLED",
     readonly httpStatus?: number,
   ) {
     super(code)
   }
-}
-
-export function readApisunatConfig(env: NodeJS.ProcessEnv): ApisunatConfig {
-  const result = credentials.safeParse({
-    environment: env.APISUNAT_ENVIRONMENT,
-    personaId: env.APISUNAT_PERSONA_ID,
-    personaToken: env.APISUNAT_PERSONA_TOKEN,
-  })
-  if (!result.success) throw new ApisunatClientError("INVALID_CONFIG")
-  return result.data
 }
 
 export function createApisunatClient({
@@ -72,11 +64,12 @@ export function createApisunatClient({
 }: {
   config: ApisunatConfig
   transport: typeof fetch
-  store: SubmissionStore | ReconciliationStore
+  store: SubmissionStore | ReconciliationStore | FiscalSubmissionStore
   mapBody?: BoletaBodyMapper
 }) {
-  const resolved = credentials.safeParse(config)
+  const resolved = apisunatCredentials.safeParse(config)
   if (!resolved.success) throw new ApisunatClientError("INVALID_CONFIG")
+  if (transport === globalThis.fetch) throw new ApisunatClientError("LIVE_TRANSPORT_DISABLED")
   const { environment, personaId, personaToken } = resolved.data
 
   async function request(path: string, init: RequestInit = {}) {
@@ -102,42 +95,64 @@ export function createApisunatClient({
     return result
   }
 
-  return {
-    async submitBoleta(saleSnapshot: unknown, number: unknown): Promise<Acceptance> {
-      const draft = prepareBoleta(saleSnapshot, number, mapBody)
-      const { saleId, fileName, documentBody } = draft
-      const key = { environment, personaId, saleId, fileName }
-      const json = JSON.stringify({ personaId, personaToken, fileName, documentBody })
-      let reserved: boolean
-      try {
-        reserved = await store.reserve(key)
-      } catch {
-        throw new ApisunatClientError("STORE_ERROR")
-      }
-      if (!reserved) throw new ApisunatClientError("DUPLICATE_SUBMISSION")
+  async function submit(key: SubmissionKey, body: string): Promise<Acceptance> {
+    const envelope = JSON.stringify({ personaId, personaToken, fileName: key.fileName })
+    const json = envelope.slice(0, -1) + ',"documentBody":' + body + "}"
+    let reserved: boolean
+    try {
+      reserved = await store.reserve(key)
+    } catch {
+      throw new ApisunatClientError("STORE_ERROR")
+    }
+    if (!reserved) throw new ApisunatClientError("DUPLICATE_SUBMISSION")
 
-      let outcome: SubmissionOutcome = { status: "UNCERTAIN" }
-      let httpStatus: number | undefined
-      try {
-        const response = await request("/personas/v1/sendBill", {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: json,
-        })
-        httpStatus = response.status
-        const accepted = acceptance.safeParse(response.body)
-        if (httpStatus === 200 && accepted.success && accepted.data.documentId !== personaToken) outcome = accepted.data
-        else if (httpStatus === 400 && providerError.safeParse(response.body).success) {
-          outcome = { status: "SUBMISSION_ERROR" }
-        }
-      } catch {
-        // Un timeout, una respuesta ilegible o una caída podrían ocurrir después del POST.
+    let outcome: SubmissionOutcome = { status: "UNCERTAIN" }
+    let httpStatus: number | undefined
+    try {
+      const response = await request("/personas/v1/sendBill", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: json,
+      })
+      httpStatus = response.status
+      const accepted = acceptance.safeParse(response.body)
+      if (httpStatus === 200 && accepted.success && accepted.data.documentId !== personaToken) outcome = accepted.data
+      else if (httpStatus === 400 && providerError.safeParse(response.body).success) {
+        outcome = { status: "SUBMISSION_ERROR" }
       }
+    } catch {
+      // Un timeout, una respuesta ilegible o una caída podrían ocurrir después del POST.
+    }
+    try {
+      await store.finish(key, outcome, httpStatus)
+    } catch {
+      throw new ApisunatClientError("UNCERTAIN", httpStatus)
+    }
+    if (outcome.status !== "PENDIENTE") throw new ApisunatClientError(outcome.status, httpStatus)
+    return outcome
+  }
+
+  return {
+    // Compatibilidad con el transporte simulado de API-04.
+    async submitBoleta(saleSnapshot: unknown, number: unknown): Promise<Acceptance> {
+      if ("snapshotOnly" in store && store.snapshotOnly) throw new ApisunatClientError("FISCAL_SNAPSHOT_REQUIRED")
+      const { saleId, fileName, documentBody } = prepareBoleta(saleSnapshot, number, mapBody)
+      return submit({ environment, personaId, saleId, fileName }, JSON.stringify(documentBody))
+    },
+
+    async submitPersistedBoleta(saleId: string, fileName: string): Promise<Acceptance> {
+      if (!parseBoletaFileName(fileName)) throw new ApisunatClientError("INVALID_DOCUMENT_ID")
+      if (!("readFiscalSnapshot" in store)) throw new ApisunatClientError("FISCAL_SNAPSHOT_REQUIRED")
+      const key = { environment, personaId, saleId, fileName }
+      const snapshot = await store.readFiscalSnapshot(key).catch(() => { throw new ApisunatClientError("STORE_ERROR") })
+      if (!snapshot) throw new ApisunatClientError("FISCAL_SNAPSHOT_REQUIRED")
       try {
-        await store.finish(key, outcome, httpStatus)
+        const value: unknown = JSON.parse(snapshot.body)
+        if (!value || typeof value !== "object" || Array.isArray(value)
+            || fiscalBodySha256(snapshot.body) !== snapshot.sha256
+            || snapshot.body.includes(JSON.stringify(personaToken).slice(1, -1))) throw new Error()
       } catch {
-        throw new ApisunatClientError("UNCERTAIN", httpStatus)
+        throw new ApisunatClientError("FISCAL_SNAPSHOT_INVALID")
       }
-      if (outcome.status !== "PENDIENTE") throw new ApisunatClientError(outcome.status, httpStatus)
-      return outcome
+      return submit(key, snapshot.body)
     },
 
     async getStatus(id: string, fileName: string) {
