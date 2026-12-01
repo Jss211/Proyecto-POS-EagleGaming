@@ -45,7 +45,10 @@ model Product {
   barcode     String   @unique // Código de barras para lector láser
   sku         String?  @unique
   name        String
+  brand       String?
   description String?
+  specs       String?
+  imageUrl    String?
   price       Decimal  @db.Decimal(10, 2)
   costPrice   Decimal  @db.Decimal(10, 2)
   stock       Int      @default(0)
@@ -55,7 +58,7 @@ model Product {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  saleItems         SaleItem[]
+  saleItems          SaleItem[]
   inventoryMovements InventoryMovement[]
 
   @@map("products")
