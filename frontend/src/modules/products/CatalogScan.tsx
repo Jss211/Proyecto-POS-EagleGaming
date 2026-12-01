@@ -1,43 +1,30 @@
-﻿import { ScanLine } from "lucide-react"
+﻿import { CheckCircle2, ScanLine } from "lucide-react"
 import { useEffect, useState } from "react"
 import ProductDialog, { fieldClass, primaryButton } from "./ProductDialog"
+import ProductShowcaseDetail from "./ProductShowcaseDetail"
 import { lookupBarcode, type BarcodeResult, type CatalogProduct } from "./product-lookup"
-import { formatPrice } from "./products-demo"
 
-export function CatalogDetails({ product }: { product: CatalogProduct & { stock?: number | null; minStock?: number | null } }) {
-  const fields = [
-    ["Nombre", product.name],
-    ["Marca", product.brand ?? null],
-    ["SKU", product.sku],
-    ["Código de barras", product.barcode],
-    ["Categoría", product.category],
-    ["Precio", product.price === null ? null : formatPrice(String(product.price))],
-    ...("stock" in product ? [["Stock", product.stock], ["Stock mínimo", product.minStock]] as const : []),
-    ["Estado", product.isActive === null ? null : product.isActive ? "Activo" : "Inactivo"],
-    ["Descripción", product.description],
-    ["Especificaciones", product.specs ?? null],
-  ] as const
+export function CatalogDetails({
+  product,
+  onEdit,
+  onChangeStatus,
+  onDelete,
+}: {
+  product: CatalogProduct & { stock?: number | null; minStock?: number | null }
+  onEdit?: () => void
+  onChangeStatus?: () => void
+  onDelete?: () => void
+}) {
+  const statusLabel = product.isActive === null ? "Sin estado" : product.isActive ? "Activo" : "Inactivo"
 
   return (
-    <div className="mt-3 space-y-4">
-      {product.imageUrl && (
-        <div className="flex justify-center rounded-xl border border-zinc-200 bg-zinc-50 p-4">
-          <img
-            src={product.imageUrl}
-            alt={product.name || product.barcode}
-            className="h-40 w-40 object-contain"
-          />
-        </div>
-      )}
-      <dl className="grid gap-3 sm:grid-cols-2">
-        {fields.map(([label, value]) => (
-          <div key={label} className={label === "Descripción" || label === "Especificaciones" ? "sm:col-span-2" : undefined}>
-            <dt className="text-xs text-zinc-600">{label}</dt>
-            <dd className="whitespace-pre-wrap break-words text-sm font-medium">{value === "" ? "—" : value ?? "—"}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
+    <ProductShowcaseDetail
+      product={product}
+      statusLabel={statusLabel}
+      onEdit={onEdit}
+      onChangeStatus={onChangeStatus}
+      onDelete={onDelete}
+    />
   )
 }
 
@@ -76,13 +63,20 @@ export default function CatalogScan({ initialBarcode, onClose, onNew }: {
     }
   }, [request])
 
+  // Si el código escaneado no está registrado en Supabase, abre automáticamente el formulario de nuevo producto
   useEffect(() => {
     if (result?.kind === "missing" && request) onNew(request.barcode)
   }, [result, request, onNew])
 
   return (
-    <ProductDialog title="Escanear código" onClose={onClose}>
-      <p className="mb-4 text-sm text-zinc-600">Lee un código con el escáner o escríbelo para buscarlo en Supabase.</p>
+    <ProductDialog
+      title="Escanear código"
+      maxWidthClass={result?.kind === "found" ? "max-w-4xl" : "max-w-2xl"}
+      onClose={onClose}
+    >
+      <p className="mb-4 text-sm text-zinc-600">
+        Escanea con el lector o escribe el código de barras. Si el producto no existe en Supabase, se abrirá el registro automáticamente.
+      </p>
       <form onSubmit={event => {
         event.preventDefault()
         if (checking) return
@@ -109,8 +103,11 @@ export default function CatalogScan({ initialBarcode, onClose, onNew }: {
       {checking && <p role="status" className="mt-4 text-sm text-zinc-600">{request.fromHid ? "Código leído. " : ""}Consultando Supabase…</p>}
       {result?.kind === "error" && <p role="alert" className="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-[#a71037]">{result.message}</p>}
       {result?.kind === "found" && (
-        <div className="mt-4 rounded-xl bg-zinc-50 p-4">
-          <p role="status" className="font-semibold">Producto encontrado en Supabase</p>
+        <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50/30 p-4">
+          <p role="status" className="mb-4 flex items-center gap-2 text-sm font-semibold text-emerald-800">
+            <CheckCircle2 size={17} aria-hidden="true" />
+            Producto encontrado en Supabase
+          </p>
           <CatalogDetails product={result.product} />
         </div>
       )}
