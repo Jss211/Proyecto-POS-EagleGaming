@@ -1,6 +1,7 @@
 ﻿import { useEffect, useState, type FormEvent } from "react"
-import { ScanLine, ImagePlus } from "lucide-react"
+import { ScanLine } from "lucide-react"
 import ProductDialog, { fieldClass, primaryButton, secondaryButton } from "./ProductDialog"
+import ProductImageUploader, { type ProductImageValue } from "./ProductImageUploader"
 import { emptyFields, formatPrice, normalize, productFields, type Product, type ProductFields } from "./products-demo"
 
 function readProductFields(form: FormData) {
@@ -14,23 +15,23 @@ export function ProductForm({ barcode = "", product, onClose, onSave }: {
   onSave: (fields: ProductFields) => string | undefined
 }) {
   const [error, setError] = useState("")
-  const [imagePreview, setImagePreview] = useState<string | null>(null)
   const initial = product ?? { ...emptyFields, barcode }
+  const [image, setImage] = useState<ProductImageValue>({ file: null, url: initial.imageUrl ?? "" })
   const title = !product ? "Registrar producto" : product.status === "Pendiente" ? "Completar datos pendientes" : "Editar producto"
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      setImagePreview(reader.result as string)
-    }
-    reader.readAsDataURL(file)
+  function readFileAsDataUrl(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result ?? ""))
+      reader.onerror = () => reject(new Error("No se pudo leer la imagen."))
+      reader.readAsDataURL(file)
+    })
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const fields = readProductFields(new FormData(event.currentTarget))
+    const form = new FormData(event.currentTarget)
+    const fields = readProductFields(form)
     if (productFields.some(field => "required" in field && !fields[field.key])) {
       setError("Completa los campos obligatorios.")
       return
@@ -45,61 +46,34 @@ export function ProductForm({ barcode = "", product, onClose, onSave }: {
       setError("Ingresa una cantidad entera de stock entre 0 y 2 147 483 647.")
       return
     }
+    fields.brand = String(form.get("brand") ?? "").trim()
+    fields.specs = String(form.get("specs") ?? "").trim()
+    fields.imageUrl = image.file ? await readFileAsDataUrl(image.file) : image.url.trim()
     setError(onSave(fields) ?? "")
   }
 
   return (
-    <ProductDialog title={title} onClose={onClose}>
-      <form onSubmit={submit} className="space-y-5">
-        {/* Sección de carga de imagen con icono SVG */}
-        <div className="rounded-xl border border-zinc-200 bg-zinc-50/60 p-4">
-          <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-500">Imagen del producto</span>
-          {imagePreview ? (
-            <div className="flex items-center gap-4 rounded-xl border border-zinc-200 bg-white p-3 shadow-xs">
-              <img
-                src={imagePreview}
-                alt="Vista previa del producto"
-                className="h-20 w-20 rounded-lg object-contain bg-zinc-50 border border-zinc-200 p-1"
-              />
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-zinc-800">Imagen cargada correctamente</p>
-                <p className="text-[11px] text-zinc-500">Se mostrará en el catálogo y en el punto de venta</p>
-                <button
-                  type="button"
-                  onClick={() => setImagePreview(null)}
-                  className="mt-2 text-xs font-semibold text-[#cf1045] hover:underline"
-                >
-                  Quitar imagen
-                </button>
-              </div>
-            </div>
-          ) : (
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-zinc-300 bg-white p-5 text-center transition-all hover:border-[#ed1450] hover:bg-rose-50/30">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-rose-50 text-[#ed1450] shadow-xs">
-                <ImagePlus size={24} aria-hidden="true" />
-              </div>
-              <p className="mt-2.5 text-xs font-semibold text-zinc-800">Cargar imagen del producto</p>
-              <p className="mt-0.5 text-[11px] text-zinc-400">Haz clic para seleccionar o arrastra una foto (PNG, JPG, WEBP)</p>
-              <input
-                type="file"
-                name="productImage"
-                accept="image/*"
-                onChange={handleImageChange}
-                className="sr-only"
-              />
-            </label>
-          )}
-        </div>
+    <ProductDialog title={title} maxWidthClass="max-w-3xl" onClose={onClose}>
+      <form onSubmit={event => void submit(event)} className="space-y-5">
+        <ProductImageUploader value={image} onChange={setImage} />
 
-        <fieldset className="grid min-w-0 gap-4 sm:grid-cols-2">
+        <fieldset className="grid min-w-0 gap-4 rounded-xl border border-zinc-200 bg-white p-4 sm:grid-cols-2">
           {productFields.map(field => (
             <label key={field.key} className={field.key === "description" ? "sm:col-span-2" : undefined}>
               <span className="mb-1 block text-sm font-medium">{field.label}{"required" in field ? " *" : ""}</span>
               {field.key === "description"
-                ? <textarea name={field.key} defaultValue={initial[field.key]} className={fieldClass} rows={3} />
+                ? <textarea name={field.key} defaultValue={initial[field.key]} className={fieldClass} rows={2} />
                 : <input name={field.key} defaultValue={initial[field.key]} className={fieldClass} required={"required" in field} inputMode={"mode" in field ? field.mode : undefined} />}
             </label>
           ))}
+          <label>
+            <span className="mb-1 block text-sm font-medium">Marca</span>
+            <input name="brand" defaultValue={initial.brand ?? ""} className={fieldClass} />
+          </label>
+          <label>
+            <span className="mb-1 block text-sm font-medium">Especificaciones</span>
+            <input name="specs" defaultValue={initial.specs ?? ""} className={fieldClass} />
+          </label>
         </fieldset>
         {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-[#a71037]">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2">
@@ -114,16 +88,23 @@ export function ProductForm({ barcode = "", product, onClose, onSave }: {
 export function ProductDetails({ product, onClose }: { product: Product; onClose: () => void }) {
   return (
     <ProductDialog title="Ver detalles" onClose={onClose}>
+      {product.imageUrl && (
+        <div className="mb-4 flex justify-center rounded-xl border border-zinc-200 bg-zinc-50 p-4">
+          <img src={product.imageUrl} alt={product.name || "Producto"} className="h-36 w-36 object-contain" />
+        </div>
+      )}
       <dl className="grid gap-4 sm:grid-cols-2">
         {productFields.map(({ key, label }) => (
           <div key={key} className={key === "description" ? "sm:col-span-2" : undefined}>
             <dt className="text-sm text-zinc-600">{label}</dt>
             <dd className="mt-1 whitespace-pre-wrap break-words font-medium">
-              {key === "price" || key === "costPrice" ? formatPrice(product[key]) : product[key] || "Sin completar"}
+              {key === "price" || key === "costPrice" ? formatPrice(product[key] ?? "") : product[key] || "Sin completar"}
             </dd>
           </div>
         ))}
+        {product.brand && <div><dt className="text-sm text-zinc-600">Marca</dt><dd className="mt-1 font-medium">{product.brand}</dd></div>}
         <div><dt className="text-sm text-zinc-600">Estado</dt><dd className="mt-1 font-medium">{product.status}</dd></div>
+        {product.specs && <div className="sm:col-span-2"><dt className="text-sm text-zinc-600">Especificaciones</dt><dd className="mt-1 whitespace-pre-wrap font-medium">{product.specs}</dd></div>}
       </dl>
     </ProductDialog>
   )
@@ -185,4 +166,3 @@ export function ProductScan({ products, initialBarcode, onClose, onFound, onNew 
     </ProductDialog>
   )
 }
-

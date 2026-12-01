@@ -67,7 +67,14 @@ export default function SalesCatalog({ demo, categories, products, cart, query, 
       const quantity = cart.find(item => item.productId === product.id)?.quantity ?? 0
       const atLimit = quantity >= product.available
       return <li key={product.id} className="flex min-w-0 flex-col rounded-xl border border-zinc-200 p-4 transition-colors hover:border-rose-200 motion-reduce:transition-none">
-        <div className="mb-4 flex items-center justify-between gap-2"><span className="inline-flex rounded-xl bg-zinc-50 p-3 text-zinc-700"><Icon size={28} strokeWidth={1.5} aria-hidden="true" /></span><span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${product.available ? "bg-rose-50 text-[#cf1045]" : "bg-zinc-100 text-zinc-500"}`}>{product.stockVerified === false ? "Stock no verificable" : product.available ? `${product.available} disponibles` : "Agotado · 0 disponibles"}</span></div>
+        <div className="mb-4 flex items-center justify-between gap-2">
+          {product.imageUrl ? (
+            <img src={product.imageUrl} alt={product.name} className="h-12 w-12 rounded-xl border border-zinc-200 bg-zinc-50 object-contain p-1" />
+          ) : (
+            <span className="inline-flex rounded-xl bg-zinc-50 p-3 text-zinc-700"><Icon size={28} strokeWidth={1.5} aria-hidden="true" /></span>
+          )}
+          <span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${product.available ? "bg-rose-50 text-[#cf1045]" : "bg-zinc-100 text-zinc-500"}`}>{product.stockVerified === false ? "Stock no verificable" : product.available ? `${product.available} disponibles` : "Agotado · 0 disponibles"}</span>
+        </div>
         <p className="text-[10px] font-semibold uppercase tracking-wider text-[#cf1045]">{product.category}</p><h4 className="mt-1 break-words text-sm font-semibold leading-6 text-zinc-900">{product.name}</h4><p className="mt-1 text-xs leading-5 text-zinc-500">{product.detail}</p>
         <p className="mt-2 break-all text-[10px] text-zinc-400">{product.sku || "Sin SKU"} · {product.barcode || "Sin código"}</p>
         <div className="mt-auto pt-4"><div className="mb-3 flex flex-wrap items-center justify-between gap-1"><p className="text-lg font-bold tracking-tight text-zinc-900">{formatSalesMoney(product.priceCents)}</p>{quantity > 0 && <span className="text-[11px] text-zinc-500">{quantity} en carrito</span>}</div>

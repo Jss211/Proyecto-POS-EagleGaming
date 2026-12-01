@@ -8,12 +8,13 @@ import ProductStatusDialog from "./ProductStatusDialog"
 import { isPendingProduct, isRealStockLow, useRealProductCatalog } from "./RealProductCatalog"
 import { readCatalogProduct, type CatalogListingProduct } from "./product-lookup"
 import ProductDialog, { fieldClass, primaryButton, secondaryButton } from "./ProductDialog"
+import ProductCreateDialog from "./ProductCreateDialog"
 import ProductRegistrationDraft from "./ProductRegistrationDraft"
 import { ProductDetails, ProductForm, ProductScan } from "./ProductModals"
 import { demoProducts, formatPrice, isLowStock, normalize, type Product, type ProductFields } from "./products-demo"
 
 type Modal = { kind: "scan" | "demo-scan"; barcode?: string } | { kind: "details" | "edit"; product: Product } |
-  { kind: "register" | "draft"; barcode?: string } |
+  { kind: "register" | "draft" | "create-real"; barcode?: string } |
   { kind: "real-details" | "real-edit" | "change-status"; product: CatalogListingProduct }
 type CatalogRow = ({ source: "demo"; product: Product } | { source: "real"; product: CatalogListingProduct }) & {
   status: string
@@ -33,7 +34,25 @@ function ProductRow({ row, onDetails, onEdit, onChangeStatus }: {
   const name = product.name || "Producto sin nombre"
   const statusAction = status === "Activo" ? "Desactivar" : "Activar"
   const cells = [
-    <div><p className="break-words font-semibold text-zinc-900">{name}</p>{product.description && <p className="mt-1 break-words text-xs text-zinc-600">{product.description}</p>}{row.source === "real" && pending && <p className="mt-1 text-xs font-semibold text-[#a71037]">Datos incompletos</p>}</div>,
+    <div className="flex items-start gap-3">
+      {product.imageUrl ? (
+        <img
+          src={product.imageUrl}
+          alt={name}
+          className="h-11 w-11 shrink-0 rounded-lg border border-zinc-200 bg-zinc-50 object-contain p-0.5"
+        />
+      ) : (
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-400">
+          <Package size={18} aria-hidden="true" />
+        </span>
+      )}
+      <div className="min-w-0">
+        <p className="break-words font-semibold text-zinc-900">{name}</p>
+        {product.brand && <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">{product.brand}</p>}
+        {product.description && <p className="mt-1 break-words text-xs text-zinc-600">{product.description}</p>}
+        {row.source === "real" && pending && <p className="mt-1 text-xs font-semibold text-[#a71037]">Datos incompletos</p>}
+      </div>
+    </div>,
     product.sku || "—",
     <span className="break-all tabular-nums">{product.barcode}</span>,
     product.category || "—",
@@ -148,7 +167,18 @@ export default function ProductsPage({ accountEmail, demo = false }: { accountEm
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => setModal({ kind: demo ? "demo-scan" : "scan" })} className={secondaryButton}><ScanLine size={18} aria-hidden="true" />Escanear código</button>
-          {demo && <button type="button" onClick={() => setModal({ kind: "register" })} className={primaryButton}><Plus size={18} aria-hidden="true" />Registrar producto DEMO</button>}
+          {demo ? (
+            <button type="button" onClick={() => setModal({ kind: "register" })} className={primaryButton}><Plus size={18} aria-hidden="true" />Registrar producto DEMO</button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setModal({ kind: "create-real" })}
+              disabled={permission.kind === "checking"}
+              className={primaryButton}
+            >
+              <Plus size={18} aria-hidden="true" />Agregar producto
+            </button>
+          )}
         </div>
       </header>
       {demo && <p className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-[#a71037]"><strong>Datos de demostración.</strong> Los cambios se reinician al salir del módulo o recargar la página.</p>}
@@ -253,7 +283,28 @@ export default function ProductsPage({ accountEmail, demo = false }: { accountEm
         userId={statusPermission.kind === "allowed" ? statusPermission.userId : undefined} />}
       {modal?.kind === "edit" && <ProductForm product={modal.product} onClose={close} onSave={fields => save(fields, modal.product)} />}
       {modal?.kind === "register" && <ProductForm barcode={modal.barcode} onClose={close} onSave={save} />}
-      {modal?.kind === "draft" && <ProductRegistrationDraft barcode={modal.barcode ?? ""} onClose={close} />}
+      {modal?.kind === "create-real" && (
+        <ProductCreateDialog
+          initialBarcode={modal.barcode}
+          userId={permission.kind === "allowed" ? permission.userId : undefined}
+          onClose={close}
+          onCreated={async id => {
+            setNotice("Producto registrado en Supabase.")
+            await refreshCatalog(id)
+          }}
+        />
+      )}
+      {modal?.kind === "draft" && (
+        <ProductRegistrationDraft
+          barcode={modal.barcode ?? ""}
+          userId={permission.kind === "allowed" ? permission.userId : undefined}
+          onClose={close}
+          onCreated={async id => {
+            setNotice("Producto registrado en Supabase.")
+            await refreshCatalog(id)
+          }}
+        />
+      )}
     </div>
   )
 }

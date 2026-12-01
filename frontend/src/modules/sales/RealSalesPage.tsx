@@ -19,7 +19,10 @@ function toSalesProduct(product: StockCatalogProduct): SalesProduct | null {
     barcode: product.barcode ?? "",
     priceCents,
     available: product.stock,
+    brand: product.brand?.trim() || undefined,
+    imageUrl: product.imageUrl?.trim() || undefined,
     description: product.description?.trim() || undefined,
+    specifications: product.specs?.trim() ? product.specs.split(/\r?\n|·/).map(item => item.trim()).filter(Boolean) : undefined,
     detail: product.description?.trim() || "Sin descripción",
     status: "Activo",
   }

@@ -7,6 +7,7 @@ import { formatPrice } from "./products-demo"
 export function CatalogDetails({ product }: { product: CatalogProduct & { stock?: number | null; minStock?: number | null } }) {
   const fields = [
     ["Nombre", product.name],
+    ["Marca", product.brand ?? null],
     ["SKU", product.sku],
     ["Código de barras", product.barcode],
     ["Categoría", product.category],
@@ -14,17 +15,29 @@ export function CatalogDetails({ product }: { product: CatalogProduct & { stock?
     ...("stock" in product ? [["Stock", product.stock], ["Stock mínimo", product.minStock]] as const : []),
     ["Estado", product.isActive === null ? null : product.isActive ? "Activo" : "Inactivo"],
     ["Descripción", product.description],
+    ["Especificaciones", product.specs ?? null],
   ] as const
 
   return (
-    <dl className="mt-3 grid gap-3 sm:grid-cols-2">
-      {fields.map(([label, value]) => (
-        <div key={label}>
-          <dt className="text-xs text-zinc-600">{label}</dt>
-          <dd className="break-words text-sm font-medium">{value === "" ? "—" : value ?? "—"}</dd>
+    <div className="mt-3 space-y-4">
+      {product.imageUrl && (
+        <div className="flex justify-center rounded-xl border border-zinc-200 bg-zinc-50 p-4">
+          <img
+            src={product.imageUrl}
+            alt={product.name || product.barcode}
+            className="h-40 w-40 object-contain"
+          />
         </div>
-      ))}
-    </dl>
+      )}
+      <dl className="grid gap-3 sm:grid-cols-2">
+        {fields.map(([label, value]) => (
+          <div key={label} className={label === "Descripción" || label === "Especificaciones" ? "sm:col-span-2" : undefined}>
+            <dt className="text-xs text-zinc-600">{label}</dt>
+            <dd className="whitespace-pre-wrap break-words text-sm font-medium">{value === "" ? "—" : value ?? "—"}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   )
 }
 

@@ -1,5 +1,6 @@
 ﻿export type ProductFields = {
   name: string
+  brand?: string
   sku: string
   barcode: string
   category: string
@@ -7,6 +8,8 @@
   costPrice: string
   stock: string
   description: string
+  specs?: string
+  imageUrl?: string
 }
 
 export type Product = ProductFields & {
@@ -16,7 +19,7 @@ export type Product = ProductFields & {
 }
 
 export const emptyFields: ProductFields = {
-  name: "", sku: "", barcode: "", category: "", price: "", costPrice: "", stock: "", description: "",
+  name: "", brand: "", sku: "", barcode: "", category: "", price: "", costPrice: "", stock: "", description: "", specs: "", imageUrl: "",
 }
 
 export const productFields = [
