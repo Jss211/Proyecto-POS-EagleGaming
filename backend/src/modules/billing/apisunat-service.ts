@@ -162,9 +162,13 @@ export function createApisunatDevelopmentService(
         const storedBuyer = await store.readBuyer(saleId)
         const context = fiscalData && typeof fiscalData === "object" ? fiscalData as Record<string, unknown> : {}
         const fallback = context.customer
-        if (storedBuyer === undefined && (!fallback || typeof fallback !== "object"
-            || !("kind" in fallback) || fallback.kind !== "anonymous")) {
-          if (fallback !== undefined) throw new ApisunatPreparationError("BUYER_NOT_VERIFIED")
+        const requestedBuyer = fallback && typeof fallback === "object" ? fallback as Record<string, unknown> : undefined
+        const needsIdentification = requestedBuyer?.kind === "dni" || requestedBuyer?.kind === "ruc"
+          || requestedBuyer?.identificationRequested === true
+        if ((storedBuyer === undefined && fallback !== undefined && requestedBuyer?.kind !== "anonymous")
+            || (needsIdentification && storedBuyer && typeof storedBuyer === "object"
+              && "kind" in storedBuyer && storedBuyer.kind === "anonymous")) {
+          throw new ApisunatPreparationError("BUYER_NOT_VERIFIED")
         }
         const fiscal = prepareBoletaFiscalContext({ ...context, customer: storedBuyer ?? fallback })
         if (prefix === boletaSeries.serie && expectedNextNumber === undefined) {

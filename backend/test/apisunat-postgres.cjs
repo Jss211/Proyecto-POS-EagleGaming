@@ -43,7 +43,7 @@ async function verifyApi05(sql, db, root, dbUrl, verifyLogin) {
     CREATE ROLE api08_overprivileged LOGIN IN ROLE eagle_billing_dev, pg_read_all_data;
     INSERT INTO billing_private.apisunat_dev_series VALUES ('${ruc}', '${series}', 42), ('${ruc}', 'B001', 42);`)
   const fixtures = new Map()
-  for (const n of [201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215]) {
+  for (const n of [201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216]) {
     const small = n === 205
     const items = Array.from({ length: small ? 2 : 1 }, (_, i) => ({
       saleItemId: id(n * 10 + i), productId: "fixture", quantity: small ? 2 : 1,
@@ -121,8 +121,12 @@ async function verifyApi05(sql, db, root, dbUrl, verifyLogin) {
   const buyer = { kind: "dni", number: "12345678", name: "Comprador original", address: "Domicilio sintético" }
   await assert.rejects(service.prepare(profiles[0], id(213), { ...fiscal, customer: buyer }), { code: "BUYER_NOT_VERIFIED" })
   sql(`INSERT INTO billing_private.apisunat_sale_buyers VALUES
-    ('${id(201)}', '${JSON.stringify(buyer)}'), ('${id(214)}', '{"kind":"dni","number":"12345678"}');`)
+    ('${id(201)}', '${JSON.stringify(buyer)}'), ('${id(214)}', '{"kind":"dni","number":"12345678"}'),
+    ('${id(216)}', '{"kind":"anonymous","identificationRequested":false}');`)
   await assert.rejects(service.prepare(profiles[0], id(214), fiscal), { code: "INVALID_FISCAL_DATA" })
+  await assert.rejects(service.prepare(profiles[0], id(216), { ...fiscal, customer: buyer }), { code: "BUYER_NOT_VERIFIED" })
+  await assert.rejects(service.prepare(profiles[0], id(216), { ...fiscal,
+    products: [{ ...fiscal.products[0], description: personaToken }] }), { code: "INVALID_FISCAL_DATA" })
   for (const user of ["anon", "authenticated"]) {
     await assert.rejects(db(user).$queryRaw`SELECT document_body FROM billing_private.apisunat_fiscal_snapshots`, deny)
     await assert.rejects(db(user).$queryRaw`SELECT buyer FROM billing_private.apisunat_sale_buyers`, deny)

@@ -1,5 +1,8 @@
 -- PostgreSQL 17. Instalar después de HU-VENT-02 con el propietario del esquema.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
+SET LOCAL search_path = pg_catalog, public, pg_temp;
 
 DO $$
 BEGIN
@@ -38,6 +41,19 @@ END
 $$;
 
 -- Un duplicado histórico aborta la instalación; no se cierra ningún turno aquí.
+LOCK TABLE public.cash_register_shifts IN SHARE MODE;
+DO $duplicate_open_shift$
+BEGIN
+  IF EXISTS (
+    SELECT FROM public.cash_register_shifts
+    WHERE status = 'ABIERTO'
+    GROUP BY "cashierId" HAVING count(*) > 1
+  ) THEN
+    RAISE EXCEPTION 'eagle_cash_one_open_shift: existen turnos abiertos duplicados'
+      USING ERRCODE = '23505';
+  END IF;
+END
+$duplicate_open_shift$;
 CREATE UNIQUE INDEX eagle_cash_one_open_shift
   ON public.cash_register_shifts ("cashierId") WHERE status = 'ABIERTO';
 

@@ -414,6 +414,17 @@ test("dashboard conserva errores de acceso, red y bloqueo sin mostrar datos de d
 })
 
 const { prepareInternalSaleTicket, INTERNAL_TICKET_NOTICE } = sales("sales-internal-ticket.ts")
+if (process.env.VENT14_LOCAL_SALE) {
+  test("VENT-14: ticket desde detalle SQL", () => {
+    const sale = JSON.parse(process.env.VENT14_LOCAL_SALE)
+    const ticket = prepareInternalSaleTicket(sale)
+    assert.ok(ticket)
+    assert.deepEqual([ticket.totalCents, ticket.amountPaidCents, ticket.changeCents], [59000, 60000, 1000])
+    assert.deepEqual(ticket.tax, { inclusive: true, rateBasisPoints: 1800, baseCents: 50000, igvCents: 9000 })
+    const markup = renderToStaticMarkup(React.createElement(InternalSaleThermalTicket, { ticket }))
+    assert.ok(markup.includes(INTERNAL_TICKET_NOTICE) && markup.includes(sale.folio) && markup.includes("Producto piloto"))
+  })
+}
 const { InternalSaleThermalTicket } = sales("InternalSaleThermalTicket.tsx")
 const ticketSale = { ...receipt, cashierId: actor, status: "COMPLETADA", lines: receipt.items.map(item => ({
   id: item.saleItemId, productId: item.productId, catalogName: null, quantity: item.quantity,
