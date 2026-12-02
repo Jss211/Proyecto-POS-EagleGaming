@@ -83,7 +83,7 @@ model InventoryMovement {
   reason    String?
   createdAt DateTime     @default(now())
 
-  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
 
   @@map("inventory_movements")
 }
@@ -157,7 +157,7 @@ model SaleItem {
   subtotal  Decimal @db.Decimal(10, 2)
 
   sale    Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
-  product Product @relation(fields: [productId], references: [id])
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
 
   @@map("sale_items")
 }

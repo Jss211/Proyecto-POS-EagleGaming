@@ -7,6 +7,7 @@ import {
   type BillingEmitterConfig,
   type BillingLineItem,
   type BillingPaymentMethod,
+  type BillingSaleStaff,
   type BillingStore,
   type CustomerDocType,
   type DemoInvoice,
@@ -52,6 +53,8 @@ export const DEMO_RUC_DIRECTORY: Record<string, { name: string; address: string 
 
 const DEFAULT_EMITTER: BillingEmitterConfig = {
   ...DEMO_COMPANY,
+  phone: "986638034",
+  email: "eaglegamingperu@gmail.com",
   igvRate: IGV_RATE,
 }
 
@@ -114,6 +117,7 @@ function buildInvoice(params: {
   customerDocNumber: string
   customerAddress?: string
   paymentMethod: BillingPaymentMethod
+  saleStaff?: BillingSaleStaff
   items: BillingLineItem[]
   igvRate?: number
   relatedNumber?: string
@@ -284,6 +288,7 @@ export function loadBillingStore(): BillingStore {
     const parsed = JSON.parse(raw) as Partial<BillingStore>
     if (parsed.version === 1 && Array.isArray(parsed.invoices) && Array.isArray(parsed.series) && parsed.emitter) {
       const emitter = { ...DEFAULT_EMITTER, ...parsed.emitter }
+      if (!("email" in parsed.emitter) && emitter.phone === "") emitter.phone = DEFAULT_EMITTER.phone
       for (const field of Object.keys(LEGACY_EMITTER_DEFAULTS) as (keyof typeof LEGACY_EMITTER_DEFAULTS)[]) {
         if (emitter[field] === LEGACY_EMITTER_DEFAULTS[field]) emitter[field] = DEFAULT_EMITTER[field]
       }
@@ -312,6 +317,7 @@ export function emitDemoInvoice(
     customerDocNumber: string
     customerAddress?: string
     paymentMethod: BillingPaymentMethod
+    saleStaff?: BillingSaleStaff
     items: BillingLineItem[]
     igvRate?: number
   },
@@ -330,6 +336,10 @@ export function emitDemoInvoice(
     customerDocNumber: input.customerDocNumber.trim() || "—",
     customerAddress: input.customerAddress?.trim() || undefined,
     paymentMethod: input.paymentMethod,
+    saleStaff: input.saleStaff ? {
+      managerName: input.saleStaff.managerName?.trim() || undefined,
+      sellerName: input.saleStaff.sellerName?.trim() || undefined,
+    } : undefined,
     items: input.items,
     igvRate: input.igvRate ?? store.emitter.igvRate,
   })
@@ -371,6 +381,7 @@ export function voidDemoInvoice(
     customerDocNumber: target.customerDocNumber,
     customerAddress: target.customerAddress,
     paymentMethod: target.paymentMethod,
+    saleStaff: target.saleStaff ? { ...target.saleStaff } : undefined,
     items: target.items,
     igvRate: target.igvRate ?? store.emitter.igvRate,
     relatedNumber: target.number,

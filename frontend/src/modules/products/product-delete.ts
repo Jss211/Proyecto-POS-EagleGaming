@@ -15,51 +15,24 @@ export async function deleteProduct(id: string, userId: string): Promise<DeleteR
       return { ok: false, message: expired }
     }
 
-    let { data, error, status } = await supabase.rpc("delete_product", {
+    const { data, error, status } = await supabase.rpc("delete_product", {
       p_product_id: id,
     }).setHeader("Authorization", `Bearer ${session.access_token}`)
       .abortSignal(AbortSignal.timeout(12000))
-
-    // Si la función RPC aún no está creada en Supabase, intenta borrado directo si RLS lo permite
-    if (error?.code === "PGRST202") {
-      const direct = await supabase
-        .from("products")
-        .delete()
-        .eq("id", id)
-        .select("id")
-        .setHeader("Authorization", `Bearer ${session.access_token}`)
-        .abortSignal(AbortSignal.timeout(12000))
-        .maybeSingle()
-
-      if (direct.error) {
-        if (direct.status === 403 || direct.error.code === "42501") {
-          return {
-            ok: false,
-            message: "Falta ejecutar el script SQL 'docs/architecture/hu-prod-03/eliminar-producto.sql' en Supabase para habilitar la eliminación segura.",
-          }
-        }
-        error = direct.error
-        status = direct.status
-      } else if (direct.data && typeof direct.data === "object" && "id" in direct.data && direct.data.id === id) {
-        return { ok: true, id }
-      } else {
-        return {
-          ok: false,
-          message: "Falta ejecutar el script SQL 'docs/architecture/hu-prod-03/eliminar-producto.sql' en Supabase para habilitar la eliminación.",
-        }
-      }
-    }
 
     if (status === 401 || error?.code === "PGRST301" || error?.code === "PGRST303") {
       return { ok: false, message: expired }
     }
     if (status === 403 || error?.code === "42501") {
-      return { ok: false, message: "Solo ADMIN puede eliminar productos." }
+      return { ok: false, message: "Supabase denegó la eliminación. La operación requiere permiso de ADMIN." }
+    }
+    if (error?.code === "PGRST202") {
+      return { ok: false, message: "La operación de eliminación segura no está disponible." }
     }
     if (error?.code === "23503") {
       return {
         ok: false,
-        message: "Este producto ya tiene ventas registradas y no se puede eliminar para conservar el historial. Puedes desactivarlo en su lugar.",
+        message: "Este producto tiene movimientos de inventario, líneas de venta u otras referencias que impiden eliminarlo.",
       }
     }
     if (error?.code === "P0002") {

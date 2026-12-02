@@ -123,6 +123,111 @@
   border-radius: 0;
 }
 
+#billing-a4-print-root {
+  display: none;
+}
+
+.billing-a4-data {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.375rem 0.625rem;
+  color: #3f3f46;
+}
+
+.billing-a4-data dt {
+  color: #71717a;
+}
+
+.billing-a4-data dd {
+  overflow-wrap: anywhere;
+}
+
+@media screen and (min-width: 640px), print {
+  .billing-a4-header {
+    grid-template-columns: minmax(0, 1fr) 230px;
+    align-items: start;
+  }
+}
+
+@page eagle-billing-a4 {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
+@media print {
+  body:has(> #billing-a4-print-root) {
+    display: block;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    background: white;
+  }
+
+  body:has(> #billing-a4-print-root) > :not(#billing-a4-print-root) {
+    display: none !important;
+  }
+
+  body > #billing-a4-print-root {
+    display: block;
+    page: eagle-billing-a4;
+    print-color-adjust: exact;
+  }
+
+  #billing-a4-print-root .billing-a4-paper {
+    padding: 7mm;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    box-shadow: none;
+  }
+
+  #billing-a4-print-root .billing-a4-header {
+    break-inside: avoid;
+  }
+
+  #billing-a4-print-root .billing-a4-items {
+    overflow: visible;
+  }
+
+  #billing-a4-print-root table {
+    min-width: 0;
+    table-layout: fixed;
+  }
+
+  #billing-a4-print-root :is(th, td) {
+    padding-inline: 2.5mm;
+  }
+
+  #billing-a4-print-root th:first-child,
+  #billing-a4-print-root th:nth-child(n + 4) {
+    width: 16%;
+  }
+
+  #billing-a4-print-root th:nth-child(3) {
+    width: 9%;
+  }
+
+  #billing-a4-print-root thead {
+    display: table-header-group;
+  }
+
+  #billing-a4-print-root tr {
+    break-inside: avoid;
+  }
+
+  #billing-a4-print-root .billing-a4-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 55mm;
+    align-items: end;
+    break-inside: avoid;
+  }
+
+  #billing-a4-print-root .billing-a4-codes > :first-child {
+    flex-shrink: 0;
+  }
+}
+
 @media print {
   body.billing-ticket-printing {
     display: block;

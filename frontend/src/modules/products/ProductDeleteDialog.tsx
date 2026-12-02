@@ -79,7 +79,7 @@ export default function ProductDeleteDialog({
               {product.sku ? ` · SKU: ${product.sku}` : ""}
             </p>
             <p className="mt-2 text-xs leading-relaxed text-[#a71037]">
-              Esta acción eliminará el producto del catálogo de forma permanente. Si el producto ya tiene ventas registradas, te recomendamos desactivarlo para no perder el historial.
+              Esta acción eliminará el producto del catálogo de forma permanente. Si tiene movimientos de inventario o ventas registradas, puedes desactivarlo para conservar el historial.
             </p>
           </div>
         </div>
@@ -118,7 +118,7 @@ export default function ProductDeleteDialog({
               className={secondaryButton}
             >
               <Power size={15} aria-hidden="true" />
-              Mejor desactivar
+              Desactivar producto
             </button>
           )}
           {(isDemo || userId) && (

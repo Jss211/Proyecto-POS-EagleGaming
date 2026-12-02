@@ -1,6 +1,7 @@
 import { forwardRef } from "react"
 import { normalizePrintText as printText } from "@/utils/normalize-print-text"
 import {
+  billingSaleDetails,
   DOCUMENT_TYPE_META,
   formatBillingDateTime,
   formatIgvPercent,
@@ -31,7 +32,9 @@ export function billingLineAmounts(invoice: DemoInvoice, item: DemoInvoice["item
 export default forwardRef<HTMLDivElement, { invoice: DemoInvoice; emitter: BillingEmitterConfig }>(
   function BillingThermalTicket({ invoice, emitter }, ref) {
     const phone = printText(emitter.phone)
+    const email = emitter.email?.trim()
     const docNumber = printText(invoice.customerDocNumber)
+    const saleDetails = billingSaleDetails(invoice)
     return (
       <ThermalTicketPaper ref={ref} header={<>
           <p className="font-bold">{printText(emitter.tradeName)}</p>
@@ -39,6 +42,7 @@ export default forwardRef<HTMLDivElement, { invoice: DemoInvoice; emitter: Billi
           <p>RUC DEMO {printText(emitter.ruc)}</p>
           <p>DIRECCION: {printText(emitter.address)}</p>
           {phone && <p>TEL: {phone}</p>}
+          {email && <p>{email}</p>}
         </>}>
 
         <section className="billing-ticket-section">
@@ -53,7 +57,9 @@ export default forwardRef<HTMLDivElement, { invoice: DemoInvoice; emitter: Billi
             {invoice.customerDocType !== "SIN_DOC" && docNumber && docNumber !== "-" && (
               <TicketRow label={invoice.customerDocType}>{docNumber}</TicketRow>
             )}
-            <TicketRow label="PAGO">{printText(invoice.paymentMethod)}</TicketRow>
+            <TicketRow label="PAGO">{saleDetails.payment}</TicketRow>
+            <TicketRow label="ENCARGADO(A)">{saleDetails.manager}</TicketRow>
+            <TicketRow label="VENDEDOR / CAJERO">{saleDetails.seller}</TicketRow>
             {invoice.relatedNumber && <TicketRow label="REFERENCIA">{printText(invoice.relatedNumber)}</TicketRow>}
             {invoice.status !== "EMITIDO" && <TicketRow label="ESTADO">{invoice.status}</TicketRow>}
           </dl>

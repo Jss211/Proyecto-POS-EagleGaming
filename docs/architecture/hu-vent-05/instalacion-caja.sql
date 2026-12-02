@@ -202,8 +202,7 @@ REVOKE ALL ON FUNCTION sales_private.cash_request_lock(), sales_private.cash_act
   public.open_cash_shift(bigint), public.get_active_cash_shift(), public.close_cash_shift(text,bigint),
   public.get_sale_request_result(uuid) FROM PUBLIC, anon, authenticated, authenticator, service_role;
 GRANT EXECUTE ON FUNCTION sales_private.cash_actor() TO eagle_cash_writer;
-GRANT EXECUTE ON FUNCTION public.open_cash_shift(bigint), public.get_active_cash_shift(),
-  public.close_cash_shift(text,bigint), public.get_sale_request_result(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_active_cash_shift(), public.get_sale_request_result(uuid) TO authenticated;
 
 GRANT eagle_cash_writer TO CURRENT_USER WITH ADMIN FALSE, INHERIT FALSE, SET TRUE GRANTED BY CURRENT_USER;
 GRANT CREATE ON SCHEMA public TO eagle_cash_writer;
@@ -223,6 +222,20 @@ BEGIN
       AND acl.grantee NOT IN (p.proowner, 'authenticated'::regrole)
   ) THEN
     RAISE EXCEPTION 'Hay permisos de ejecución adicionales sobre las funciones de Caja';
+  END IF;
+
+  IF EXISTS (
+    SELECT FROM pg_roles api CROSS JOIN pg_roles via
+    CROSS JOIN (VALUES
+      ('public.open_cash_shift(bigint)'::regprocedure),
+      ('public.close_cash_shift(text,bigint)'::regprocedure),
+      ('public.confirm_sale(uuid,jsonb,text,bigint,bigint,bigint)'::regprocedure)
+    ) AS escritura(rpc)
+    WHERE api.rolname IN ('anon','authenticated','authenticator','service_role')
+      AND pg_has_role(api.oid, via.oid, 'MEMBER')
+      AND has_function_privilege(via.oid, escritura.rpc, 'EXECUTE')
+  ) THEN
+    RAISE EXCEPTION 'Una escritura de Caja o Ventas conserva EXECUTE efectivo o alcanzable desde la API';
   END IF;
 END
 $$;

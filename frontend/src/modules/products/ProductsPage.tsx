@@ -735,7 +735,9 @@ export default function ProductsPage({ accountEmail, demo = false }: { accountEm
           product={modal.product}
           userId={editPermission.kind === "allowed" ? editPermission.userId : undefined}
           onClose={close}
-          onDeactivateInstead={() => setModal({ kind: "change-status", product: modal.product })}
+          onDeactivateInstead={statusPermission.kind === "allowed"
+            ? () => setModal({ kind: "change-status", product: modal.product })
+            : undefined}
           onDeleted={async () => {
             close()
             setNotice("Producto eliminado de Supabase.")
