@@ -11,6 +11,7 @@ export interface DemoProduct {
   stockVerified?: boolean
   detail: string
   brand?: string
+  imageUrl?: string
   description?: string
   specifications?: string[]
   status?: string

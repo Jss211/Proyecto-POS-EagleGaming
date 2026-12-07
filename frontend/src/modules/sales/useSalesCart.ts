@@ -10,7 +10,12 @@ type DraftAction = CartAction |
   { type: "reset-scan" } |
   { type: "refresh"; products: readonly SalesProduct[] }
 
-export default function useSalesCart(products: readonly SalesProduct[], initialItems: CartItem[] = [], initialDiscount = "") {
+type CartOptions = { initialItems?: CartItem[]; initialDiscount?: string; allowDiscount?: boolean }
+
+export default function useSalesCart(
+  products: readonly SalesProduct[],
+  { initialItems = [], initialDiscount = "", allowDiscount = true }: CartOptions = {},
+) {
   const [{ items, scanNotice }, dispatch] = useReducer((state: CartState, action: DraftAction): CartState => {
     if (action.type === "reset-scan") return { items: state.items }
     if (action.type === "scan-error") return { ...state, scanNotice: { kind: "error", message: action.message } }
@@ -38,10 +43,11 @@ export default function useSalesCart(products: readonly SalesProduct[], initialI
     }
     return { ...state, items: cartReducer(state.items, action, products) }
   }, { items: initialItems })
-  const [discount, setDiscount] = useState(initialDiscount)
+  const [enteredDiscount, setDiscount] = useState(initialDiscount)
+  const discount = allowDiscount ? enteredDiscount : "0.00"
   const action = (action: CartAction) => {
     if (action.type === "clear" || (action.type === "remove" && items.length === 1)) setDiscount("")
     dispatch(action)
   }
-  return { products, items, scanNotice, dispatch, discount, setDiscount, action, clear: () => action({ type: "clear" }), summary: summarizeCart(items, discount, products) }
+  return { products, items, scanNotice, dispatch, discount, setDiscount, allowDiscount, action, clear: () => action({ type: "clear" }), summary: summarizeCart(items, discount, products) }
 }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react"
 import { ShoppingCart, Store, History, FileText, CheckCircle2, RefreshCw } from "lucide-react"
 import SalesWorkspace from "./SalesWorkspace"
-import SalesCheckout from "./SalesCheckout"
+import DemoSalesCheckout from "./SalesCheckout"
 import SalesHistory from "./SalesHistory"
 import type { CompanyDetails } from "@/lib/company"
 import SalesQuotes from "./SalesQuotes"
@@ -43,7 +43,7 @@ export default function SalesPage({ company }: { company: CompanyDetails }) {
     <div hidden={view !== "pos"}><SalesWorkspace draft={draft} onSubmit={() => { if (draft.summary.lines.length && !draft.summary.discountError && !draft.summary.cartError) setCheckoutOpen(true) }} /></div>
     <div hidden={view !== "history"}><SalesHistory sales={records.data.sales} /></div>
     <div hidden={view !== "quotes"}><SalesQuotes company={company} products={products} quotes={records.data.quotes} onSave={input => records.commit(data => saveDemoQuote(data, input))} onDuplicate={id => records.commit(data => duplicateDemoQuote(data, id))} onDelete={id => records.commit(data => deleteDemoQuote(data, id))} onNotice={showNotice} /></div>
-    <SalesCheckout open={checkoutOpen} summary={draft.summary} onClose={() => setCheckoutOpen(false)} onConfirm={(method, received) => {
+    <DemoSalesCheckout open={checkoutOpen} summary={draft.summary} onClose={() => setCheckoutOpen(false)} onConfirm={(method, received) => {
       const result = records.commit(data => registerDemoSale(data, draft.summary, method, received))
       if (result.ok) {
         setReceipt(result.value)

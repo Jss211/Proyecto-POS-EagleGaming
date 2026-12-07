@@ -1,7 +1,8 @@
 import { COMPANY_LOGO_URL } from "@/lib/company"
 import { useEffect, useRef, useState } from "react"
 import "./billing-print.css"
-import { prepareTicketPrint, type TicketPrintJob } from "./billing-ticket-print"
+import { useBrowserA4Print } from "./useBrowserA4Print"
+import { useBrowserTicketPrint } from "./useBrowserTicketPrint"
 import { AnimatePresence, motion } from "framer-motion"
 import {
   Ban,
@@ -14,6 +15,7 @@ import {
   X,
 } from "lucide-react"
 import {
+  billingSaleDetails,
   DOCUMENT_TYPE_META,
   STATUS_META,
   formatBillingDateTime,
@@ -33,8 +35,6 @@ import BillingEscPosControls from "./BillingEscPosControls"
 
 export type PreviewFormat = "ticket" | "a4"
 
-const ticketPrintInstructions = "Selecciona LOPEN POS-80, escala 100 % y desactiva encabezados y pies. Si el formato de 80 × 200 mm corta el ticket, selecciona papel continuo de 80 mm o un formulario de 80 mm con longitud suficiente en el controlador gráfico de la impresora."
-
 interface BillingPreviewModalProps {
   invoice: DemoInvoice | null
   initialFormat?: PreviewFormat
@@ -52,48 +52,17 @@ export default function BillingPreviewModal({
 }: BillingPreviewModalProps) {
   const [format, setFormat] = useState<PreviewFormat>(initialFormat)
   const [copied, setCopied] = useState(false)
-  const [printing, setPrinting] = useState(false)
-  const [printDone, setPrintDone] = useState(false)
-  const [ticketPrintNotice, setTicketPrintNotice] = useState<string | null>(null)
+  const [a4Preview, setA4Preview] = useState<HTMLDivElement | null>(null)
   const ticketRef = useRef<HTMLDivElement>(null)
   const ticketPreviewRef = useRef<HTMLDivElement>(null)
-  const printJobRef = useRef<TicketPrintJob | null>(null)
-  const preparingPrintRef = useRef<symbol | null>(null)
+  const printJob = useBrowserTicketPrint(invoice)
+  const a4Print = useBrowserA4Print(invoice)
+  const printing = a4Print.busy || printJob.busy
+  const saleDetails = invoice && billingSaleDetails(invoice)
 
   useEffect(() => {
-    const finishPrint = () => {
-      if (!printJobRef.current) return
-      const height = printJobRef.current.pageHeightMm.toLocaleString("es-PE")
-      printJobRef.current.dispose()
-      printJobRef.current = null
-      document.body.classList.remove("billing-ticket-printing")
-      setPrinting(false)
-      setTicketPrintNotice(`El cuadro de impresión se cerró. Formato solicitado: 80 × ${height} mm. El navegador no confirma si el ticket se imprimió o si cancelaste la impresión. ${ticketPrintInstructions}`)
-    }
-    const media = window.matchMedia("print")
-    const onMediaChange = (event: MediaQueryListEvent) => { if (!event.matches) finishPrint() }
-    window.addEventListener("afterprint", finishPrint)
-    media.addEventListener("change", onMediaChange)
-    return () => {
-      window.removeEventListener("afterprint", finishPrint)
-      media.removeEventListener("change", onMediaChange)
-      preparingPrintRef.current = null
-      printJobRef.current?.dispose()
-      printJobRef.current = null
-      document.body.classList.remove("billing-ticket-printing")
-    }
-  }, [])
-
-  useEffect(() => {
-    preparingPrintRef.current = null
-    printJobRef.current?.dispose()
-    printJobRef.current = null
-    document.body.classList.remove("billing-ticket-printing")
     setFormat(initialFormat)
     setCopied(false)
-    setPrinting(false)
-    setPrintDone(false)
-    setTicketPrintNotice(null)
   }, [invoice, initialFormat])
 
   useEffect(() => {
@@ -130,51 +99,15 @@ export default function BillingPreviewModal({
     window.setTimeout(() => setCopied(false), 2200)
   }
 
-  const handleSimulatePrint = () => {
-    if (printing) return
-    setPrinting(true)
-    setPrintDone(false)
-    window.setTimeout(() => {
-      setPrinting(false)
-      setPrintDone(true)
-      window.setTimeout(() => setPrintDone(false), 2600)
-    }, 950)
-  }
-
-  const handlePrint = async () => {
-    if (printing || printJobRef.current || preparingPrintRef.current) return
-    // Preserve the existing A4 demonstration; only thermal tickets use physical printing.
-    if (format !== "ticket") { handleSimulatePrint(); return }
-    if (!invoice || !ticketPreviewRef.current) return
-    const request = Symbol("ticket-print")
-    preparingPrintRef.current = request
-    setPrinting(true)
-    setPrintDone(false)
-    setTicketPrintNotice("Preparando el ticket completo a su ancho imprimible, sin modificar la venta DEMO.")
-    let job: TicketPrintJob | undefined
-    try {
-      job = await prepareTicketPrint(ticketPreviewRef.current)
-      // Closing/changing the preview while fonts load must not print an old receipt.
-      if (preparingPrintRef.current !== request) { job.dispose(); return }
-      preparingPrintRef.current = null
-      printJobRef.current = job
-      document.body.classList.add("billing-ticket-printing")
-      setTicketPrintNotice(`Formato solicitado: 80 × ${job.pageHeightMm.toLocaleString("es-PE")} mm. ${ticketPrintInstructions}`)
-      window.print()
-    } catch {
-      job?.dispose()
-      if (preparingPrintRef.current !== request && printJobRef.current !== job) return
-      preparingPrintRef.current = null
-      printJobRef.current = null
-      document.body.classList.remove("billing-ticket-printing")
-      setPrinting(false)
-      setTicketPrintNotice("No se pudo abrir la impresión del navegador. No se confirmó ninguna impresión; puedes volver a intentarlo.")
-    }
+  const handlePrint = () => {
+    if (printing || !invoice) return
+    if (format === "ticket") void printJob.print(ticketPreviewRef.current)
+    else if (a4Preview) a4Print.print(a4Preview)
   }
 
   return (
     <AnimatePresence>
-      {invoice && (
+      {invoice && saleDetails && (
         <motion.div
           key="billing-preview-backdrop"
           initial={{ opacity: 0 }}
@@ -259,34 +192,8 @@ export default function BillingPreviewModal({
               </div>
             </div>
 
-            {/* Print feedback bar */}
-            <AnimatePresence>
-              {format === "a4" && (printing || printDone) && (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  className="overflow-hidden border-b border-rose-200 bg-rose-50"
-                >
-                  <div className="flex items-center justify-between gap-3 px-5 py-2.5 text-xs font-semibold text-[#cf1045]">
-                    <span className="inline-flex items-center gap-2">
-                      {printing ? (
-                        <Printer size={15} className="animate-bounce" aria-hidden="true" />
-                      ) : (
-                        <Check size={15} aria-hidden="true" />
-                      )}
-                      {printing
-                        ? "Generando vista de impresión A4 DEMO..."
-                        : "Documento A4 DEMO preparado para impresión."}
-                    </span>
-                    <span className="rounded bg-white px-2 py-0.5 text-[10px] uppercase tracking-wider text-zinc-500">
-                      Simulación local
-                    </span>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-            {format === "ticket" && ticketPrintNotice && <p role="status" className="border-b border-zinc-200 bg-white px-5 py-3 text-xs leading-5 text-zinc-600">{ticketPrintNotice}</p>}
+            {format === "a4" && a4Print.notice && <p role="alert" className="border-b border-zinc-200 bg-white px-5 py-3 text-xs text-zinc-600">{a4Print.notice}</p>}
+            {format === "ticket" && printJob.notice && <p role="status" className="border-b border-zinc-200 bg-white px-5 py-3 text-xs leading-5 text-zinc-600">{printJob.notice}</p>}
 
             {/* Preview Canvas */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-8">
@@ -318,154 +225,148 @@ export default function BillingPreviewModal({
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -12 }}
                     transition={{ duration: 0.28 }}
-                    className="relative mx-auto w-full max-w-3xl overflow-hidden rounded-xl border border-zinc-200 bg-white p-6 shadow-lg sm:p-10"
+                    className="mx-auto w-full max-w-3xl"
                   >
-                    {invoice.status === "ANULADO" && (
-                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                        <span className="-rotate-12 rounded-xl border-4 border-[#ed1450]/30 bg-white/80 px-8 py-3 font-gaming text-4xl font-bold tracking-[0.2em] text-[#ed1450]/60">
-                          ANULADO
-                        </span>
-                      </div>
-                    )}
+                    <div ref={setA4Preview} className="billing-a4-paper relative overflow-hidden rounded-xl border border-zinc-200 bg-white p-6 uppercase shadow-lg sm:p-10">
+                      {invoice.status === "ANULADO" && (
+                        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                          <span className="-rotate-12 rounded-xl border-4 border-[#ed1450]/30 bg-white/80 px-8 py-3 font-gaming text-4xl font-bold tracking-[0.2em] text-[#ed1450]/60">
+                            ANULADO
+                          </span>
+                        </div>
+                      )}
 
-                    {/* Top Header */}
-                    <div className="flex flex-col justify-between gap-6 border-b border-zinc-200 pb-6 sm:flex-row sm:items-start">
-                      <div className="flex items-start gap-4">
-                        <img src={COMPANY_LOGO_URL} alt="" className="h-14 w-14 shrink-0 object-contain" />
-                        <div>
-                          <h4 className="font-gaming text-xl font-bold tracking-wide text-zinc-900">
-                            {emitter.tradeName}
-                          </h4>
-                          <p className="text-xs font-semibold text-zinc-700">{emitter.businessName}</p>
-                          <p className="mt-1 text-xs text-zinc-500">{emitter.address}</p>
-                          {emitter.phone.trim() && <p className="text-xs text-zinc-500">Tel. {emitter.phone}</p>}
+                      <div className="billing-a4-header grid gap-5 text-xs sm:gap-6">
+                        <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
+                          <div>
+                            <div className="flex items-center gap-4">
+                              <img src={COMPANY_LOGO_URL} alt="" className="h-14 w-14 shrink-0 object-contain" />
+                              <div className="min-w-0">
+                                <h4 className="font-gaming text-xl font-bold tracking-wide text-zinc-900">
+                                  {emitter.tradeName}
+                                </h4>
+                                <p className="text-xs font-semibold text-zinc-700">{emitter.businessName}</p>
+                              </div>
+                            </div>
+                            <p className="mt-1 text-xs text-zinc-500">{emitter.address}</p>
+                            {emitter.phone.trim() && <p className="text-xs text-zinc-500">Tel. {emitter.phone}</p>}
+                            {emitter.email?.trim() && <p className="text-xs text-zinc-500">{emitter.email}</p>}
+                          </div>
+
+                          <dl className="billing-a4-data" aria-label="Datos del receptor y de la venta">
+                            <dt>{invoice.customerDocType === "SIN_DOC" ? "Documento:" : `${invoice.customerDocType}:`}</dt>
+                            <dd>{invoice.customerDocNumber}</dd>
+                            <dt>Señor(es):</dt>
+                            <dd>{invoice.customerName}</dd>
+                            {invoice.customerAddress && (
+                              <>
+                                <dt>Dirección:</dt>
+                                <dd>{invoice.customerAddress}</dd>
+                              </>
+                            )}
+                            <dt>Vendedor / cajero:</dt>
+                            <dd>{saleDetails.seller}</dd>
+                            <dt>Forma de pago:</dt>
+                            <dd>{saleDetails.payment}</dd>
+                          </dl>
+                        </div>
+
+                        <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
+                          <div className="rounded-xl border-2 border-[#141419] bg-zinc-50/70 p-4 text-center">
+                            <p className="text-xs font-bold tracking-wider text-zinc-600">RUC DEMO {emitter.ruc}</p>
+                            <p className="mt-1.5 rounded bg-[#141419] px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-white">
+                              {DOCUMENT_TYPE_META[invoice.type].label} DEMO
+                            </p>
+                            <p className="mt-2 font-gaming text-lg font-bold tracking-wider text-[#ed1450]">
+                              {invoice.number}
+                            </p>
+                          </div>
+                          <dl className="billing-a4-data" aria-label="Información de emisión">
+                            <dt>Emisión:</dt>
+                            <dd>{formatBillingDateTime(invoice.issuedAt)}</dd>
+                            <dt>Moneda:</dt>
+                            <dd>SOLES (PEN)</dd>
+                          </dl>
+                          {invoice.relatedNumber && (
+                            <p className="text-amber-700">
+                              Comprobante modificado: {invoice.relatedNumber}
+                            </p>
+                          )}
                         </div>
                       </div>
 
-                      <div className="min-w-[230px] rounded-xl border-2 border-[#141419] bg-zinc-50/70 p-4 text-center">
-                        <p className="text-xs font-bold tracking-wider text-zinc-600">RUC DEMO {emitter.ruc}</p>
-                        <p className="mt-1.5 rounded bg-[#141419] px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-white">
-                          {DOCUMENT_TYPE_META[invoice.type].label} DEMO
-                        </p>
-                        <p className="mt-2 font-gaming text-lg font-bold tracking-wider text-[#ed1450]">
-                          {invoice.number}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Customer & Meta Grid */}
-                    <div className="mt-6 grid grid-cols-1 gap-4 rounded-xl border border-zinc-200 bg-zinc-50/60 p-4 text-xs sm:grid-cols-2">
-                      <div className="space-y-1.5">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                          Datos del receptor
-                        </p>
-                        <p className="text-sm font-semibold text-zinc-900">{invoice.customerName}</p>
-                        <p className="text-zinc-600">
-                          <span className="font-semibold text-zinc-700">
-                            {invoice.customerDocType === "SIN_DOC" ? "Documento:" : `${invoice.customerDocType}:`}
-                          </span>{" "}
-                          {invoice.customerDocNumber}
-                        </p>
-                        {invoice.customerAddress && (
-                          <p className="text-zinc-500">{invoice.customerAddress}</p>
-                        )}
-                      </div>
-
-                      <div className="space-y-1.5 sm:text-right">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                          Información de emisión
-                        </p>
-                        <p className="text-zinc-700">
-                          <span className="text-zinc-500">Emisión:</span>{" "}
-                          <span className="font-semibold">{formatBillingDateTime(invoice.issuedAt)}</span>
-                        </p>
-                        <p className="text-zinc-700">
-                          <span className="text-zinc-500">Moneda:</span>{" "}
-                          <span className="font-semibold">SOLES (PEN)</span>
-                        </p>
-                        <p className="text-zinc-700">
-                          <span className="text-zinc-500">Forma de pago:</span>{" "}
-                          <span className="font-semibold">{invoice.paymentMethod}</span>
-                        </p>
-                        {invoice.relatedNumber && (
-                          <p className="font-semibold text-amber-700">
-                            Comprobante modificado: {invoice.relatedNumber}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Items Table */}
-                    <div className="mt-6 overflow-x-auto rounded-xl border border-zinc-200">
-                      <table className="w-full min-w-[480px] text-left text-xs">
-                        <thead className="bg-[#141419] text-[11px] uppercase tracking-wider text-zinc-200">
-                          <tr>
-                            <th className="px-4 py-3 font-semibold">SKU</th>
-                            <th className="px-4 py-3 font-semibold">Descripción</th>
-                            <th className="px-4 py-3 text-center font-semibold">Cant.</th>
-                            <th className="px-4 py-3 text-right font-semibold">P. Unit.</th>
-                            <th className="px-4 py-3 text-right font-semibold">Importe</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-zinc-200">
-                          {invoice.items.map(item => (
-                            <tr key={item.id}>
-                              <td className="px-4 py-3 font-mono text-[11px] text-zinc-500">{item.sku}</td>
-                              <td className="px-4 py-3 font-medium text-zinc-900">{item.name}</td>
-                              <td className="px-4 py-3 text-center font-semibold tabular-nums">{item.quantity}</td>
-                              <td className="px-4 py-3 text-right tabular-nums text-zinc-600">
-                                {formatMoney(billingLineAmounts(invoice, item).unit)}
-                              </td>
-                              <td className="px-4 py-3 text-right font-semibold tabular-nums text-zinc-900">
-                                {formatMoney(billingLineAmounts(invoice, item).total)}
-                              </td>
+                      {/* Items Table */}
+                      <div className="billing-a4-items mt-6 overflow-x-auto rounded-xl border border-zinc-200">
+                        <table className="w-full min-w-[480px] text-left text-xs">
+                          <thead className="bg-[#141419] text-[11px] uppercase tracking-wider text-zinc-200">
+                            <tr>
+                              <th className="px-4 py-3 font-semibold">SKU</th>
+                              <th className="px-4 py-3 font-semibold">Descripción</th>
+                              <th className="px-4 py-3 text-center font-semibold">Cant.</th>
+                              <th className="px-4 py-3 text-right font-semibold">P. Unit.</th>
+                              <th className="px-4 py-3 text-right font-semibold">Importe</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                          </thead>
+                          <tbody className="divide-y divide-zinc-200">
+                            {invoice.items.map(item => (
+                              <tr key={item.id}>
+                                <td className="px-4 py-3 font-mono text-[11px] text-zinc-500">{item.sku}</td>
+                                <td className="px-4 py-3 font-medium text-zinc-900">{item.name}</td>
+                                <td className="px-4 py-3 text-center font-semibold tabular-nums">{item.quantity}</td>
+                                <td className="px-4 py-3 text-right tabular-nums text-zinc-600">
+                                  {formatMoney(billingLineAmounts(invoice, item).unit)}
+                                </td>
+                                <td className="px-4 py-3 text-right font-semibold tabular-nums text-zinc-900">
+                                  {formatMoney(billingLineAmounts(invoice, item).total)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {/* Footer QR + Totals */}
+                      <div className="billing-a4-summary mt-6 flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
+                        <div className="billing-a4-codes flex items-center gap-4">
+                          <div className="rounded-xl border border-zinc-200 p-1">
+                            <DemoQrSvg value={demoQrPayload(invoice)} size={112} />
+                          </div>
+                          <div className="max-w-xs space-y-1 text-[11px] text-zinc-500">
+                            <p className="inline-flex items-center gap-1.5 font-semibold text-zinc-700">
+                              <ShieldCheck size={14} className="text-[#ed1450]" aria-hidden="true" />
+                              Representación impresa DEMO
+                            </p>
+                            <p className="break-all font-mono text-[10px] text-zinc-400">
+                              Resumen: {invoice.hashCode}
+                            </p>
+                            <DemoBarcodeSvg value={demoReceiptId(invoice)} />
+                            <p className="leading-4">{emitter.ticketFooter}</p>
+                            <p className="font-semibold">{DEMO_DISCLAIMER}</p>
+                          </div>
+                        </div>
+
+                        <div className="w-full max-w-[260px] space-y-2 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-xs">
+                          <div className="flex justify-between text-zinc-600">
+                            <span>Op. Gravada</span>
+                            <span className="font-medium tabular-nums">{formatMoney(invoice.subtotalCents)}</span>
+                          </div>
+                          <div className="flex justify-between text-zinc-600">
+                            <span>IGV ({formatIgvPercent(invoice.igvRate ?? emitter.igvRate)})</span>
+                            <span className="font-medium tabular-nums">{formatMoney(invoice.igvCents)}</span>
+                          </div>
+                          <div className="flex justify-between border-t border-zinc-300 pt-2 text-sm font-bold text-zinc-900">
+                            <span>Importe Total</span>
+                            <span className="tabular-nums text-[#ed1450]">{formatMoney(invoice.totalCents)}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {invoice.voidReason && (
+                        <div className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-[#cf1045]">
+                          <span className="font-semibold">Motivo registrado:</span> {invoice.voidReason}
+                        </div>
+                      )}
                     </div>
-
-                    {/* Footer QR + Totals */}
-                    <div className="mt-6 flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
-                      <div className="flex items-center gap-4">
-                        <div className="rounded-xl border border-zinc-200 p-1">
-                          <DemoQrSvg value={demoQrPayload(invoice)} size={112} />
-                        </div>
-                        <div className="max-w-xs space-y-1 text-[11px] text-zinc-500">
-                          <p className="inline-flex items-center gap-1.5 font-semibold text-zinc-700">
-                            <ShieldCheck size={14} className="text-[#ed1450]" aria-hidden="true" />
-                            Representación impresa DEMO
-                          </p>
-                          <p className="break-all font-mono text-[10px] text-zinc-400">
-                            Resumen: {invoice.hashCode}
-                          </p>
-                          <DemoBarcodeSvg value={demoReceiptId(invoice)} />
-                          <p className="leading-4">{emitter.ticketFooter}</p>
-                          <p className="font-semibold">{DEMO_DISCLAIMER}</p>
-                        </div>
-                      </div>
-
-                      <div className="w-full max-w-[260px] space-y-2 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-xs">
-                        <div className="flex justify-between text-zinc-600">
-                          <span>Op. Gravada</span>
-                          <span className="font-medium tabular-nums">{formatMoney(invoice.subtotalCents)}</span>
-                        </div>
-                        <div className="flex justify-between text-zinc-600">
-                          <span>IGV ({formatIgvPercent(invoice.igvRate ?? emitter.igvRate)})</span>
-                          <span className="font-medium tabular-nums">{formatMoney(invoice.igvCents)}</span>
-                        </div>
-                        <div className="flex justify-between border-t border-zinc-300 pt-2 text-sm font-bold text-zinc-900">
-                          <span>Importe Total</span>
-                          <span className="tabular-nums text-[#ed1450]">{formatMoney(invoice.totalCents)}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {invoice.voidReason && (
-                      <div className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-[#cf1045]">
-                        <span className="font-semibold">Motivo registrado:</span> {invoice.voidReason}
-                      </div>
-                    )}
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -508,11 +409,11 @@ export default function BillingPreviewModal({
                 <button
                   type="button"
                   onClick={handlePrint}
-                  disabled={printing}
+                  disabled={printing || (format === "a4" && !a4Preview)}
                   className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#ed1450] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#d01046] disabled:opacity-60"
                 >
                   <Printer size={15} aria-hidden="true" />
-                  {printing ? format === "ticket" ? preparingPrintRef.current ? "Preparando impresión..." : "Cuadro de impresión abierto..." : "Imprimiendo..." : format === "ticket" ? "Imprimir ticket DEMO" : "Imprimir A4 DEMO"}
+                  {printing ? format === "ticket" ? printJob.phase === "preparing" ? "Preparando impresión..." : "Cuadro de impresión abierto..." : "Imprimiendo..." : format === "ticket" ? "Imprimir ticket DEMO" : "Imprimir A4 DEMO"}
                 </button>
               </div>
             </div>

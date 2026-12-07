@@ -1,0 +1,90 @@
+VENT-07 · Preparación del piloto de Caja y Ventas
+
+El procedimiento remoto requiere autorización posterior. El ensayo de esta fase
+usa PostgreSQL 17.12 desechable, perfiles ficticios y claims simulados.
+
+1. Fijar el destino
+
+   Un responsable debe verificar en el Dashboard la referencia del proyecto
+   independiente y la del respaldo real. El guard conoce la referencia original
+   del repositorio. Trabajar en una copia de pruebas sin archivos .env heredados.
+   Inyectar en el proceso VENT_PILOT_REF, VENT_BACKUP_REF, VENT_PILOT_DB_HOST,
+   VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY del proyecto aprobado.
+   Eliminar del proceso cualquier VITE_SUPABASE_ANON_KEY heredada. El guard
+   comprueba destino y formato de clave sin red. La clave publicable opaca
+   requiere comprobar su procedencia en el Dashboard.
+
+   Desde la raíz del repositorio, en una ventana de PowerShell dedicada:
+
+     $pilotJson = node docs/architecture/hu-vent-07/pilot-target.mjs
+     if ($LASTEXITCODE -ne 0) { throw "Destino de piloto no válido" }
+     $pilot = $pilotJson | ConvertFrom-Json
+
+   Solo cuando se autorice inspeccionar el proyecto independiente, usar una
+   conexión directa derivada del guard, con acceso IPv6 o el complemento IPv4.
+   Si no hay conectividad directa, detenerse y revisar un procedimiento para
+   el pooler. En una ventana dedicada, limpiar variables PG* heredadas, fijar
+   PGSSLMODE=verify-full y PGSSLROOTCERT a la CA aprobada del destino y usar:
+
+     psql -X -W -v ON_ERROR_STOP=1 -h $pilot.host -p $pilot.port -U postgres -d postgres
+
+   El comando pide la contraseña del proyecto de pruebas por terminal. Revisar
+   \conninfo y el TLS antes de cargar cualquier archivo. Mantener los instaladores
+   fuera de sesiones conectadas al original o respaldo. El guard no instala nada.
+   Los archivos SQL históricos se pueden ejecutar fuera de este procedimiento;
+   no se deben ejecutar directamente desde una sesión administrativa heredada.
+
+2. Orden de instalación, después de aprobar el baseline del destino
+
+   a. Mantener Auth nativo y sus roles gestionados. Instalar un DDL base revisado
+      para profiles, products, inventory_movements, cash_register_shifts, sales y
+      sale_items. Validar UUID de Auth enlazado como profiles.id, enums, FK, precios
+      numeric(10,2), timestamps UTC sin zona a precisión 3 y unicidad de folio.
+      El esquema histórico HU-SALES-01 no sirve como baseline directo. Usa texto
+      para método y estado, timestamptz en sales.createdAt y otras FK y políticas.
+      No convertir fechas históricas. Revisar además los defaults de rol y las
+      políticas de Caja y de creación de perfiles.
+   b. Preparar el trigger real de perfiles y el baseline de ACL y políticas que
+      espera HU-PROD-02. Revisar sus prechecks y probar su migración en una copia
+      autorizada. Deben quedar disponibles session_uid(), canonical_gtin(text),
+      el índice GTIN, la lectura RLS de catálogo y el contrato de Productos. Si se
+      necesitan columnas de catálogo posteriores, cotejar las migraciones de
+      Productos con las columnas consumidas antes de habilitar lecturas.
+   c. Cotejar HU-INV-01/compatibilidad.sql. Ejecutar el ensayo entradas.sql con
+      su ROLLBACK. Preparar y aprobar por separado la instalación persistente
+      de las RPC de Inventario. Verificar Kardex y cerrar mutaciones directas
+      de productos y movimientos antes de instalar Ventas.
+   d. Revisar diagnósticos HU-VENT-02. Ensayar confirmacion-ventas.sql con su
+      ROLLBACK. El instalador persistente instalacion-ventas.sql crea
+      sales_private.requests y el vínculo único entre Kardex y sale_items.
+      Deja cerrada la ejecución de confirm_sale para clientes. No abrirla en
+      esta etapa. Mantener esquemas privados fuera de la Data API.
+   e. Instalar VENT-05/instalacion-caja.sql tras autorización. Auditar previamente
+      los turnos ABIERTO duplicados y los permisos efectivos sobre Caja y recibos.
+      No cerrar turnos para resolver duplicados automáticamente. Verificar RLS,
+      funciones SECURITY DEFINER, roles NOLOGIN y ausencia de accesos directos.
+      El piloto de Caja/Ventas funciona sin credenciales o transportes APISUNAT.
+
+   La prueba local valida el esquema Prisma y las RPC reales de Caja y Ventas,
+   con helpers reales de sesión/GTIN, auth.uid simulado y RPC de Productos e
+   Inventario representadas por funciones centinela. No reemplaza la verificación
+   del baseline, las ACL gestionadas y las RPC efectivas del proyecto piloto.
+
+3. Primera ejecución, controlada y aprobada
+
+   Crear dos identidades de prueba legítimas en Supabase Auth y asociarlas a
+   profiles.id. Usar CAJERO para el flujo y ADMIN para probar aislamiento, además
+   de una identidad sin permiso para la prueba negativa. Revisar TLS, sesión,
+   proyecto y clave publicable en el navegador antes de autorizar lecturas.
+   No suministrar claves de servicio o credenciales administrativas a React.
+   Probar primero consulta de turno propio y recibo por UUID. Las comprobaciones
+   de integración frontend con PostgREST y de IndexedDB real quedan pendientes.
+
+   Aprobar por separado las escrituras de Caja y la ejecución de confirm_sale.
+   Los modales existentes de Caja siguen conectados a DEMO; falta vincular sus
+   equivalentes REAL al servicio. Ventas REAL aún carece de callback para el
+   cobro. Conservar los bloqueos hasta que esos puntos se implementen y se
+   validen en el entorno autorizado. Si hay una respuesta incierta, conservar
+   UUID y carga. No reenviar desde INCIERTO ni INEXISTENTE. Verificar que el
+   arqueo cuente ventas completadas en efectivo; revisar aparte la política de
+   anulaciones, devoluciones y movimientos manuales.

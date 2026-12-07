@@ -45,7 +45,10 @@ model Product {
   barcode     String   @unique // Código de barras para lector láser
   sku         String?  @unique
   name        String
+  brand       String?
   description String?
+  specs       String?
+  imageUrl    String?
   price       Decimal  @db.Decimal(10, 2)
   costPrice   Decimal  @db.Decimal(10, 2)
   stock       Int      @default(0)
@@ -55,7 +58,7 @@ model Product {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  saleItems         SaleItem[]
+  saleItems          SaleItem[]
   inventoryMovements InventoryMovement[]
 
   @@map("products")
@@ -70,6 +73,7 @@ enum MovementType {
 }
 
 model InventoryMovement {
+  // HU-VENT-02 administra saleItemId en SQL. Modelarlo requiere coordinar el despliegue del cliente.
   id        String       @id @default(uuid())
   productId String
   type      MovementType
@@ -79,7 +83,7 @@ model InventoryMovement {
   reason    String?
   createdAt DateTime     @default(now())
 
-  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
 
   @@map("inventory_movements")
 }
@@ -135,7 +139,7 @@ model Sale {
   change        Decimal       @default(0) @db.Decimal(10, 2) // Vuelto
   paymentMethod PaymentMethod @default(EFECTIVO)
   status        SaleStatus    @default(COMPLETADA)
-  createdAt     DateTime      @default(now())
+  createdAt     DateTime      @default(now()) @db.Timestamp(3) // confirm_sale guarda UTC sin zona
 
   cashier Profile            @relation(fields: [cashierId], references: [id])
   shift   CashRegisterShift? @relation(fields: [shiftId], references: [id])
@@ -153,7 +157,7 @@ model SaleItem {
   subtotal  Decimal @db.Decimal(10, 2)
 
   sale    Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
-  product Product @relation(fields: [productId], references: [id])
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
 
   @@map("sale_items")
 }

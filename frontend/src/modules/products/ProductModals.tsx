@@ -1,7 +1,18 @@
 ﻿import { useEffect, useState, type FormEvent } from "react"
 import { ScanLine } from "lucide-react"
 import ProductDialog, { fieldClass, primaryButton, secondaryButton } from "./ProductDialog"
-import { emptyFields, formatPrice, normalize, productFields, type Product, type ProductFields } from "./products-demo"
+import ProductImageUploader, { type ProductImageValue } from "./ProductImageUploader"
+import ProductShowcaseDetail from "./ProductShowcaseDetail"
+import ProductSpecsEditor from "./ProductSpecsEditor"
+import {
+  CATEGORY_SUBCATEGORIES,
+  PRODUCT_CATEGORIES,
+  createDefaultSpecEntries,
+  parseSpecs,
+  serializeSpecs,
+  type SpecEntry,
+} from "./product-specs"
+import { emptyFields, normalize, productFields, type Product, type ProductFields } from "./products-demo"
 
 function readProductFields(form: FormData) {
   return Object.fromEntries(productFields.map(({ key }) => [key, String(form.get(key) ?? "").trim()])) as ProductFields
@@ -15,11 +26,38 @@ export function ProductForm({ barcode = "", product, onClose, onSave }: {
 }) {
   const [error, setError] = useState("")
   const initial = product ?? { ...emptyFields, barcode }
-  const title = !product ? "Registrar producto" : product.status === "Pendiente" ? "Completar datos pendientes" : "Editar producto"
+  const parsed = parseSpecs(initial.specs)
+  const matchesKnownCategory = PRODUCT_CATEGORIES.some(c => c === initial.category)
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  const [selectedCategory, setSelectedCategory] = useState(
+    !initial.category ? "" : matchesKnownCategory ? initial.category : "__custom__",
+  )
+  const [customCategory, setCustomCategory] = useState(
+    initial.category && !matchesKnownCategory ? initial.category : "",
+  )
+  const [subcategory, setSubcategory] = useState(parsed.subcategory)
+  const [specEntries, setSpecEntries] = useState<SpecEntry[]>(
+    parsed.entries.length > 0 ? parsed.entries : product ? [] : createDefaultSpecEntries(),
+  )
+  const [image, setImage] = useState<ProductImageValue>({ file: null, url: initial.imageUrl ?? "" })
+  const title = !product ? "Publicar nuevo producto" : product.status === "Pendiente" ? "Completar datos pendientes" : "Editar producto"
+
+  const resolvedCategory = selectedCategory === "__custom__" ? customCategory.trim() : selectedCategory
+  const subcategoryOptions = CATEGORY_SUBCATEGORIES[resolvedCategory] ?? []
+
+  function readFileAsDataUrl(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result ?? ""))
+      reader.onerror = () => reject(new Error("No se pudo leer la imagen."))
+      reader.readAsDataURL(file)
+    })
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const fields = readProductFields(new FormData(event.currentTarget))
+    const form = new FormData(event.currentTarget)
+    const fields = readProductFields(form)
     if (productFields.some(field => "required" in field && !fields[field.key])) {
       setError("Completa los campos obligatorios.")
       return
@@ -34,48 +72,118 @@ export function ProductForm({ barcode = "", product, onClose, onSave }: {
       setError("Ingresa una cantidad entera de stock entre 0 y 2 147 483 647.")
       return
     }
+    fields.brand = String(form.get("brand") ?? "").trim()
+    fields.specs = serializeSpecs(specEntries, subcategory)
+    fields.imageUrl = image.file ? await readFileAsDataUrl(image.file) : image.url.trim()
     setError(onSave(fields) ?? "")
   }
 
-
   return (
-    <ProductDialog title={title} onClose={onClose}>
-      <form onSubmit={submit} className="space-y-5">
-        <p className="text-sm text-zinc-600">Los cambios DEMO se conservan mientras esta pantalla esté abierta.</p>
-        <fieldset className="grid min-w-0 gap-4 sm:grid-cols-2">
-          {productFields.map(field => (
-            <label key={field.key} className={field.key === "description" ? "sm:col-span-2" : undefined}>
-              <span className="mb-1 block text-sm font-medium">{field.label}{"required" in field ? " *" : ""}</span>
+    <ProductDialog title={title} maxWidthClass="max-w-3xl" onClose={onClose}>
+      <form onSubmit={event => void submit(event)} className="space-y-5">
+        {!product && barcode && (
+          <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-[#a71037]">
+            <ScanLine size={16} aria-hidden="true" />
+            <span>Código escaneado automáticamente: <span className="font-mono">{barcode}</span></span>
+          </div>
+        )}
+
+        <ProductImageUploader value={image} onChange={setImage} />
+
+        <input type="hidden" name="category" value={resolvedCategory} />
+
+        <fieldset className="grid min-w-0 gap-4 rounded-xl border border-zinc-200 bg-white p-4 sm:grid-cols-2">
+          {productFields.filter(f => f.key !== "category").map(field => (
+            <label key={field.key} className={field.key === "description" || field.key === "name" ? "sm:col-span-2" : undefined}>
+              <span className="mb-1 block text-xs font-bold uppercase tracking-wider text-zinc-600">{field.label}{"required" in field ? " *" : ""}</span>
               {field.key === "description"
-                ? <textarea name={field.key} defaultValue={initial[field.key]} className={fieldClass} rows={3} />
-                : <input name={field.key} defaultValue={initial[field.key]} className={fieldClass} required={"required" in field} inputMode={"mode" in field ? field.mode : undefined} />}
+                ? <textarea name={field.key} defaultValue={initial[field.key]} className={fieldClass} rows={2} />
+                : <input
+                    name={field.key}
+                    defaultValue={initial[field.key]}
+                    className={fieldClass}
+                    required={"required" in field}
+                    inputMode={"mode" in field ? field.mode : undefined}
+                    onKeyDown={field.key === "barcode" ? event => { if (event.key === "Enter") event.preventDefault() } : undefined}
+                  />}
             </label>
           ))}
+          <label>
+            <span className="mb-1 block text-xs font-bold uppercase tracking-wider text-zinc-600">Categoría *</span>
+            <select
+              required
+              value={selectedCategory}
+              onChange={event => {
+                const next = event.target.value
+                setSelectedCategory(next)
+                const subs = CATEGORY_SUBCATEGORIES[next]
+                setSubcategory(subs ? subs[0] : "")
+              }}
+              className={fieldClass}
+            >
+              <option value="" disabled>Selecciona una categoría</option>
+              {PRODUCT_CATEGORIES.map(item => (
+                <option key={item} value={item}>{item}</option>
+              ))}
+              <option value="__custom__">+ Otra categoría personalizada</option>
+            </select>
+          </label>
+          <label>
+            <span className="mb-1 block text-xs font-bold uppercase tracking-wider text-zinc-600">Marca</span>
+            <input name="brand" defaultValue={initial.brand ?? ""} placeholder="Ej: Lenovo, ASUS, Logitech" className={fieldClass} />
+          </label>
+          {selectedCategory === "__custom__" && (
+            <label className="sm:col-span-2">
+              <span className="mb-1 block text-xs font-bold uppercase tracking-wider text-zinc-600">Nombre de categoría *</span>
+              <input required value={customCategory} onChange={event => setCustomCategory(event.target.value)} className={fieldClass} />
+            </label>
+          )}
+          {subcategoryOptions.length > 0 && (
+            <label className="sm:col-span-2 rounded-xl border border-blue-200 bg-blue-50/70 p-3">
+              <span className="mb-1 block text-xs font-bold uppercase tracking-wider text-blue-900">
+                Subcategoría de {resolvedCategory}
+              </span>
+              <select value={subcategory} onChange={event => setSubcategory(event.target.value)} className={fieldClass}>
+                {subcategoryOptions.map(sub => <option key={sub} value={sub}>{sub}</option>)}
+              </select>
+            </label>
+          )}
         </fieldset>
+
+        <ProductSpecsEditor entries={specEntries} category={resolvedCategory} onChange={setSpecEntries} />
+
         {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-[#a71037]">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" onClick={onClose} className={secondaryButton}>Cancelar</button>
-          <button type="submit" className={primaryButton}>Guardar en DEMO</button>
+          <button type="submit" className={primaryButton}>Publicar producto (DEMO)</button>
         </div>
       </form>
     </ProductDialog>
   )
 }
 
-export function ProductDetails({ product, onClose }: { product: Product; onClose: () => void }) {
+export function ProductDetails({
+  product,
+  onClose,
+  onEdit,
+  onChangeStatus,
+  onDelete,
+}: {
+  product: Product
+  onClose: () => void
+  onEdit?: () => void
+  onChangeStatus?: () => void
+  onDelete?: () => void
+}) {
   return (
-    <ProductDialog title="Ver detalles" onClose={onClose}>
-      <dl className="grid gap-4 sm:grid-cols-2">
-        {productFields.map(({ key, label }) => (
-          <div key={key} className={key === "description" ? "sm:col-span-2" : undefined}>
-            <dt className="text-sm text-zinc-600">{label}</dt>
-            <dd className="mt-1 whitespace-pre-wrap break-words font-medium">
-              {key === "price" || key === "costPrice" ? formatPrice(product[key]) : product[key] || "Sin completar"}
-            </dd>
-          </div>
-        ))}
-        <div><dt className="text-sm text-zinc-600">Estado</dt><dd className="mt-1 font-medium">{product.status}</dd></div>
-      </dl>
+    <ProductDialog title="Ficha del producto" maxWidthClass="max-w-5xl" onClose={onClose}>
+      <ProductShowcaseDetail
+        product={product}
+        statusLabel={product.status}
+        onEdit={onEdit}
+        onChangeStatus={onChangeStatus}
+        onDelete={onDelete}
+      />
     </ProductDialog>
   )
 }
@@ -97,13 +205,18 @@ export function ProductScan({ products, initialBarcode, onClose, onFound, onNew 
     const timer = window.setTimeout(() => {
       const product = products.find(item => normalize(item.barcode) === normalize(result.code))
       setResult(product ? { kind: "found", product } : { kind: "new", code: result.code })
-    }, 250)
+    }, 200)
     return () => window.clearTimeout(timer)
   }, [products, result])
 
+  // Si no está registrado, abre automáticamente el modal de nuevo producto
+  useEffect(() => {
+    if (result.kind === "new") onNew(result.code)
+  }, [result, onNew])
+
   return (
     <ProductDialog title="Escanear código" onClose={onClose}>
-      <p className="mb-4 text-sm text-zinc-600">Escribe un código para consultarlo en el catálogo DEMO. Prueba con 2000000000101.</p>
+      <p className="mb-4 text-sm text-zinc-600">Escanea o escribe un código para consultarlo. Si no existe, se abrirá el registro automático.</p>
       <form onSubmit={event => {
         event.preventDefault()
         const clean = code.trim()
@@ -125,15 +238,7 @@ export function ProductScan({ products, initialBarcode, onClose, onFound, onNew 
             <button type="button" onClick={() => onFound(result.product)} className={secondaryButton}>Ver detalles</button>
           </div>
         )}
-        {result.kind === "new" && (
-          <div className="mt-4 rounded-xl bg-rose-50 p-4">
-            <p className="font-semibold">Producto nuevo</p>
-            <p className="my-2 break-words text-sm">El código {result.code} está disponible en el catálogo DEMO.</p>
-            <button type="button" onClick={() => onNew(result.code)} className={secondaryButton}>Abrir formulario de registro</button>
-          </div>
-        )}
       </div>
     </ProductDialog>
   )
 }
-

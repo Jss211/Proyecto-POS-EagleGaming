@@ -215,6 +215,16 @@ export default function BillingSeriesPanel({
             </label>
 
             <label className="block text-xs font-medium text-zinc-600">
+              Correo electrónico
+              <input
+                type="email"
+                value={draftEmitter.email}
+                onChange={e => setDraftEmitter(prev => ({ ...prev, email: e.target.value }))}
+                className="mt-1 block min-h-10 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-800 focus:border-[#ed1450] focus:outline-none"
+              />
+            </label>
+
+            <label className="block text-xs font-medium text-zinc-600">
               Garantía
               <textarea
                 rows={2}

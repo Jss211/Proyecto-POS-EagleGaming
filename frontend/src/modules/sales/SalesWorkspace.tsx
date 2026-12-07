@@ -7,7 +7,7 @@ import { filterSalesProducts } from "./sales-model"
 import type { SalesProduct } from "./sales-product"
 import type useSalesCart from "./useSalesCart"
 
-export default function SalesWorkspace({ draft, onSubmit, cartId, actionLabel, actionNote, demo = true }: { draft: ReturnType<typeof useSalesCart>; onSubmit?: () => void; cartId?: string; actionLabel?: string; actionNote?: string; demo?: boolean }) {
+export default function SalesWorkspace({ draft, onSubmit, cartId, actionLabel, actionNote, demo = true, allowRealCheckout = false }: { draft: ReturnType<typeof useSalesCart>; onSubmit?: () => void; cartId?: string; actionLabel?: string; actionNote?: string; demo?: boolean; allowRealCheckout?: boolean }) {
   const [query, setQuery] = useState("")
   const [category, setCategory] = useState("")
   const categories = [...new Set(draft.products.map(item => item.category))].sort((a, b) => a.localeCompare(b, "es"))
@@ -99,7 +99,7 @@ export default function SalesWorkspace({ draft, onSubmit, cartId, actionLabel, a
     )}
     <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
       <SalesCatalog demo={demo} categories={categories} products={filterSalesProducts(query, selectedCategory, draft.products)} cart={draft.items} query={query} category={selectedCategory} onQueryChange={setQuery} onCategoryChange={setCategory} onAdd={add} onDetails={showDetails} onBarcodeScan={demo ? handleBarcodeScan : undefined} />
-      <SalesCart demo={demo} summary={draft.summary} discount={draft.discount} onDiscountChange={draft.setDiscount} onAction={draft.action} onClear={draft.clear} onCheckout={onSubmit} onDetails={showDetails} canClear={draft.items.length > 0} cartId={cartId} actionLabel={actionLabel} actionNote={actionNote} />
+      <SalesCart demo={demo} allowRealCheckout={allowRealCheckout} summary={draft.summary} discount={draft.discount} allowDiscount={draft.allowDiscount} onDiscountChange={draft.setDiscount} onAction={draft.action} onClear={draft.clear} onCheckout={onSubmit} onDetails={showDetails} canClear={draft.items.length > 0} cartId={cartId} actionLabel={actionLabel} actionNote={actionNote} />
     </div>
     {product && <SalesProductDetails demo={demo} product={product} quantity={draft.items.find(item => item.productId === product.id)?.quantity ?? 0} onAdd={() => add(product)} onClose={() => setProductId(null)} />}
   </>

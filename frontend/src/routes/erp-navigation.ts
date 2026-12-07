@@ -1,4 +1,4 @@
-import { LayoutDashboard, ShoppingCart, Package, Boxes, Truck, ShoppingBag, Wallet, Receipt, ShieldCheck, Wrench, ChartNoAxesCombined, Settings, type LucideIcon } from "lucide-react"
+import { LayoutDashboard, ShoppingCart, Package, Boxes, Wallet, Receipt, ShieldCheck, Wrench, ChartNoAxesCombined, Settings, type LucideIcon } from "lucide-react"
 
 export interface ErpModule {
   id: string
@@ -15,11 +15,9 @@ export const navigationGroups: { title: string; modules: ErpModule[] }[] = [
     { id: "ventas", title: "Ventas", icon: ShoppingCart, description: "Punto de venta y gestión de ventas." },
     { id: "facturacion", title: "Facturación", icon: Receipt, description: "Gestión de comprobantes de venta." },
   ] },
-  { title: "Productos y abastecimiento", modules: [
+  { title: "Inventario", modules: [
     { id: "productos", title: "Productos", icon: Package, description: "Catálogo de productos y periféricos gaming." },
     { id: "inventario", title: "Inventario", icon: Boxes, description: "Existencias y movimientos de productos." },
-    { id: "proveedores", title: "Proveedores", icon: Truck, description: "Directorio de proveedores." },
-    { id: "compras", title: "Compras", icon: ShoppingBag, description: "Gestión de compras y abastecimiento." },
   ] },
   { title: "Operaciones", modules: [
     { id: "caja", title: "Caja", icon: Wallet, description: "Apertura, movimientos y cierre de caja." },

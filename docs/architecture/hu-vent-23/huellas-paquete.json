@@ -1,0 +1,340 @@
+{
+  "version": 1,
+  "encoding": "UTF-8/LF",
+  "dependencies": {
+    "validacion": {
+      "node": ">=20",
+      "postgres": "17.12",
+      "paquetesNpm": []
+    },
+    "destino": "PostgreSQL 17 con catálogo y procedencia temporal previamente aprobados",
+    "baseSintetica": "Prisma: backend/prisma/schema.prisma; DDL congelado para el arnés local"
+  },
+  "files": [
+    {
+      "category": "instalacion",
+      "path": "docs/architecture/hu-vent-23/contencion-servicio.sql",
+      "sha256": "01b99ff8ba75cbc517c5444e4ed2ea9e3beb103e0bfe5fa6b264fea88fab3c79"
+    },
+    {
+      "category": "instalacion",
+      "path": "docs/architecture/hu-vent-02/instalacion-ventas.sql",
+      "sha256": "8fc90ad033f98cc459bc32bb51128dd1c13af1880c8e4475306bff27eee000d4"
+    },
+    {
+      "category": "instalacion",
+      "path": "docs/architecture/hu-vent-05/instalacion-caja.sql",
+      "sha256": "b7d27dd6aaaf8c4798c15edae17d258923126ef16d67cb5d81317649f274cba6"
+    },
+    {
+      "category": "instalacion",
+      "path": "docs/architecture/hu-vent-09/instalacion-historial.sql",
+      "sha256": "159e777a0fc5863a55cfcc6e49d58e706d49e001e760b4af511059afb43f0724"
+    },
+    {
+      "category": "instalacion",
+      "path": "docs/architecture/hu-vent-10/instalacion-indicadores.sql",
+      "sha256": "7c28b519e857660f59e34a75b2e3a9801a38251d4967ce2edec39d48aeda134a"
+    },
+    {
+      "category": "instalacion",
+      "path": "docs/architecture/hu-vent-17/compatibilidad-kardex-gtin.sql",
+      "sha256": "ef696c0228b20357ca5fd4d8086601f57485fd8adce5a3141f524ba72780f057"
+    },
+    {
+      "category": "instalacion",
+      "path": "docs/architecture/hu-vent-23/contencion-borrado-servicio.sql",
+      "sha256": "d569983334eb69eace9f26e8e129927bd6a0413c3c19d0bf64ed2a3eb76ab263"
+    },
+    {
+      "category": "instalacion",
+      "path": "docs/architecture/hu-vent-18/proteccion-historial.sql",
+      "sha256": "5e9af84fbdda07994e246712df5e5c489df209e6a20dce4874bd45a911d738cc"
+    },
+    {
+      "category": "instalacion",
+      "path": "docs/architecture/hu-vent-19/permiso-gtin-estado.sql",
+      "sha256": "b32866961451707a77e830003f632c768de813736f7707352cafb44ddfe4bd72"
+    },
+    {
+      "category": "instalacion",
+      "path": "docs/architecture/hu-vent-20/permiso-gtin-edicion.sql",
+      "sha256": "d08adc97baf695aa097a164d8b0a402b55d0c625a13eadf45939e23603716cf5"
+    },
+    {
+      "category": "instalacion",
+      "path": "docs/architecture/hu-vent-23/contencion-edicion-servicio.sql",
+      "sha256": "00f5b968de666a61c56c2460732c9e433794f34b6c36bb5b69cc716151618624"
+    },
+    {
+      "category": "instalacion",
+      "path": "docs/architecture/hu-vent-23/permiso-select-editor.sql",
+      "sha256": "76c43872f47208a9f82d8e611bb0ed09a7f1cda37a3d7f640b838e7ad7d2b2d0"
+    },
+    {
+      "category": "autorizacion_separada",
+      "path": "docs/architecture/hu-vent-05/activar-escrituras-caja.sql",
+      "sha256": "3f60643cb8f24b49aac72110daa74ee53925401c74fa40b1ed9ffb960b53f385"
+    },
+    {
+      "category": "autorizacion_separada",
+      "path": "docs/architecture/hu-vent-21/revocar-anon-delete-product.sql",
+      "sha256": "a02666fec532f2fc2b49ab39135daa88525d296112f99987d2b2ed251771c186"
+    },
+    {
+      "category": "autorizacion_separada",
+      "path": "docs/architecture/hu-vent-21/revocar-anon-delete-product-reversa.sql",
+      "sha256": "e8c15457ce6ced2a1a74bde2f2c1182c273a96f48192fc82c62ff7305b4da1ad"
+    },
+    {
+      "category": "autorizacion_separada",
+      "path": "docs/architecture/hu-vent-18/proteccion-historial-reversa.sql",
+      "sha256": "0a7e827d6bc6d7f1595ba8a38b3d568b1c9517902f556ec4e54dacb515b39616"
+    },
+    {
+      "category": "autorizacion_separada",
+      "path": "docs/architecture/hu-vent-23/contencion-borrado-servicio-reversa.sql",
+      "sha256": "c9ca1a20aa3338be67faf22dac71f2116d2fa65868d1f0bb1c36e7889c44925f"
+    },
+    {
+      "category": "autorizacion_separada",
+      "path": "docs/architecture/hu-vent-23/reversa-caja-historial.sql",
+      "sha256": "67f5069966c72e2bff93b37c87f57c0e1a1c5bda1eaedd797de74970bed28116"
+    },
+    {
+      "category": "autorizacion_separada",
+      "path": "docs/architecture/hu-vent-23/reversa-permisos-productos.sql",
+      "sha256": "1e706fcb6ac32dc01f7e2c60f6b6b2743e38d229816a02fb055361388c3bd532"
+    },
+    {
+      "category": "autorizacion_separada",
+      "path": "docs/architecture/hu-vent-23/contencion-edicion-servicio-reversa.sql",
+      "sha256": "c8cb6fd7e2bd8a6c3bbde4a761bf690fb0c54827325b38c9bae4a38f3854d0fd"
+    },
+    {
+      "category": "diagnostico",
+      "path": "docs/architecture/hu-vent-02/diagnostico-permisos.sql",
+      "sha256": "553edf240d24b92cf2b39c5fe4c77a97fb76c9629a69ab9d31545f744656a81a"
+    },
+    {
+      "category": "diagnostico",
+      "path": "docs/architecture/hu-vent-02/dependencias-rutinas.sql",
+      "sha256": "fc99c73d57c38033d92bf45109f5823483be57a73ef5d3eba5ade6a990b02af7"
+    },
+    {
+      "category": "diagnostico",
+      "path": "docs/architecture/hu-vent-15/diagnostico-esquema.sql",
+      "sha256": "88e3fd67d6099629b7627a25c1860857846d171d59c45016dcb614a223f8f951"
+    },
+    {
+      "category": "diagnostico",
+      "path": "docs/architecture/hu-vent-15/diagnostico-acceso.sql",
+      "sha256": "a9d141a8a823dd11d5be1eea49e4f9b64b3d8a3ff919e519412bf9b511401b1f"
+    },
+    {
+      "category": "diagnostico",
+      "path": "docs/architecture/hu-vent-18/diagnostico.sql",
+      "sha256": "56f0ff65d88d81e2e5af94cd021ead415422342cc5fa627b828e4bb373cb925b"
+    },
+    {
+      "category": "diagnostico",
+      "path": "docs/architecture/hu-vent-19/diagnostico.sql",
+      "sha256": "744bcffb999e1c85f92c16e84ea9cea1955a706f1434e712245078e36a4eca3d"
+    },
+    {
+      "category": "diagnostico",
+      "path": "docs/architecture/hu-vent-20/diagnostico.sql",
+      "sha256": "7a1e1d9914448a5dffb595dc66e7b3bc447b4a7b8ad080525f5eb1e46c7a82e3"
+    },
+    {
+      "category": "diagnostico",
+      "path": "docs/architecture/hu-vent-21/precondiciones-cierre.sql",
+      "sha256": "c10cc3c19c39d0c8c3ebf05f4107d86976e85973ad7b1e28c6479c9e57551b34"
+    },
+    {
+      "category": "diagnostico",
+      "path": "docs/architecture/hu-vent-22/bloque-a-funciones.sql",
+      "sha256": "4d2f6ff68416f9fbc71d53331abd42a8f890f7cf6d939faa34d51397d23ede96"
+    },
+    {
+      "category": "diagnostico",
+      "path": "docs/architecture/hu-vent-22/bloque-b-editor.sql",
+      "sha256": "7eeb5238e00907c89ab07e884df36a1417f87ab20bbbca63c5a60fcddb016423"
+    },
+    {
+      "category": "diagnostico",
+      "path": "docs/architecture/hu-vent-22/bloque-c-integridad.sql",
+      "sha256": "4f7ff8d55967802d5939ebb546262eb7045dcf8e89b3736432a2a07f98b750ca"
+    },
+    {
+      "category": "diagnostico",
+      "path": "docs/architecture/hu-vent-22/bloque-d-ventas-caja.sql",
+      "sha256": "f95a15bd00fef0367c20127480f674dcb471dc7d5d68badf1cc395a4b0340461"
+    },
+    {
+      "category": "diagnostico",
+      "path": "docs/architecture/hu-vent-23/diagnostico-update-product.sql",
+      "sha256": "0f83fc175bc5147d532d794b60b889d8242cf99d019ce961991b37fa605f042b"
+    },
+    {
+      "category": "diagnostico",
+      "path": "docs/architecture/hu-vent-23/verificacion-permisos-productos.sql",
+      "sha256": "e12cd963f3830365aa11e2cc769495dc9f4bfa21fe273a05d9c94ad4a7b6ae4f"
+    },
+    {
+      "category": "datos_con_permiso_expreso",
+      "path": "docs/architecture/hu-vent-23/diagnostico-turnos-duplicados-pendiente.sql",
+      "sha256": "5220a6350dc4626d4f38868dc4be5a579c28963412df2c5831afa8e6badebbaf"
+    },
+    {
+      "category": "datos_con_permiso_expreso",
+      "path": "docs/architecture/hu-vent-23/diagnostico-huerfanos-pendiente.sql",
+      "sha256": "b1b22ad39532ed4460cf859d4be994be79ca88b3913816a7d0d643bd2dddaf68"
+    },
+    {
+      "category": "datos_con_permiso_expreso",
+      "path": "docs/architecture/hu-vent-21/evidencia-catalogo-original.sql",
+      "sha256": "57cb9910714479887bb6aa2ad96d9df3dc0896a32a82331d2918ba42445178c9"
+    },
+    {
+      "category": "herramientas",
+      "path": "docs/architecture/hu-vent-23/restauracion-aislada.mjs",
+      "sha256": "3e3fc6f15452a7b426d47f77c270e4f20506a9282bca27f8f085c433bdb0493a"
+    },
+    {
+      "category": "herramientas",
+      "path": "docs/architecture/hu-vent-23/reversa-desde-evidencia.mjs",
+      "sha256": "28234068d6441285a1173e1e3884255fb2c7c77031b7dcf11d2dd6e1e0ea5926"
+    },
+    {
+      "category": "herramientas",
+      "path": "docs/architecture/hu-vent-23/sha256-evidencia.mjs",
+      "sha256": "3990703ffc397b35c4ecfee018f5be737288d2072ede5072ce030a7025e2fdc9"
+    },
+    {
+      "category": "solo_ensayo",
+      "path": "docs/architecture/hu-vent-02/pruebas/base-prisma.sql",
+      "sha256": "5bbfdb0151ab98bfb6126f89eed0177b07f6b02ac9ea859101f47c4ec405597e"
+    },
+    {
+      "category": "solo_ensayo",
+      "path": "docs/architecture/hu-vent-02/pruebas/esquema-sintetico.sql",
+      "sha256": "c9d97e00ba4b7c1f38a333fa4a8dbbd37bcb0498bf067c69f9af6d73253bda7e"
+    },
+    {
+      "category": "solo_ensayo",
+      "path": "docs/architecture/hu-vent-02/pruebas/confirmacion-transaccional.mjs",
+      "sha256": "cd0c80c9fc418971c6cc92f9697cea686c43bb148129c934cb13bc7a19f14087"
+    },
+    {
+      "category": "solo_ensayo",
+      "path": "docs/architecture/hu-prod-02/migracion.sql",
+      "sha256": "7c71755cfddb7e0309c09d14eee9247a7c82d4beec35404395cdc98141711c46"
+    },
+    {
+      "category": "solo_ensayo",
+      "path": "docs/architecture/hu-prod-02/edicion-productos.sql",
+      "sha256": "843fa469a877a88d2884a6d0c965b992a3b45f786a94c03c23800feafe420af1"
+    },
+    {
+      "category": "solo_ensayo",
+      "path": "docs/architecture/hu-prod-02/estado-productos.sql",
+      "sha256": "57200c63c74097d8f18d8db02fb3939feaf20470d9d05efe12cd2fc5b6b32295"
+    },
+    {
+      "category": "solo_ensayo",
+      "path": "docs/architecture/hu-prod-03/eliminar-producto.sql",
+      "sha256": "a4640eab0f2450477a36e5f3464b2452bd95d387d862f94ecae090302622690a"
+    },
+    {
+      "category": "solo_ensayo",
+      "path": "docs/architecture/hu-prod-03/productos-imagen-y-campos.sql",
+      "sha256": "9c937fcf6c364283c79f40be32707be47f7156a9f8f708ecf133805fb6c00f12"
+    },
+    {
+      "category": "solo_ensayo",
+      "path": "docs/architecture/hu-inv-01/entradas.sql",
+      "sha256": "eed94da03047276c007889754889307adfb0cf7e539bdb2e2d6b1f11ffebc43d"
+    },
+    {
+      "category": "solo_ensayo",
+      "path": "docs/architecture/hu-vent-07/ensayo-piloto.mjs",
+      "sha256": "836a244b16a8ae1f9941c482a333c69f8d8e81014f62caa6e0c1ec1024ae9945"
+    },
+    {
+      "category": "solo_ensayo",
+      "path": "docs/architecture/hu-vent-09/ensayo-historial.mjs",
+      "sha256": "39f1cb60136853d09eec045168bb337cd162c8e011eb4f7ed6e44b91fc5f825f"
+    },
+    {
+      "category": "solo_ensayo",
+      "path": "docs/architecture/hu-vent-10/ensayo-indicadores.mjs",
+      "sha256": "e19b8feb313548e5ab1028d4d63aca04ff53c5d1c24474c05b8c164c3d245d04"
+    },
+    {
+      "category": "solo_ensayo",
+      "path": "docs/architecture/hu-vent-18/ensayo-historial.mjs",
+      "sha256": "75a2e8e7f526b93b817b0e9227805613dea93e7e56cd10fa816151a64e772be2"
+    },
+    {
+      "category": "solo_ensayo",
+      "path": "docs/architecture/hu-vent-19/ensayo-gtin.mjs",
+      "sha256": "6f817d744670e4371bfd0ced3e2941dc0103aea8ec667270cd211cdc029bbc75"
+    },
+    {
+      "category": "solo_ensayo",
+      "path": "docs/architecture/hu-vent-20/ensayo-edicion.mjs",
+      "sha256": "57585feefae35011a0e50d53834b328033364fb9869f7f2c436445d7e1afa7bc"
+    },
+    {
+      "category": "solo_ensayo",
+      "path": "docs/architecture/hu-vent-23/ensayo-cierre.mjs",
+      "sha256": "8e5eadd9334680a0592acbf2c22d1bbefaebc11c17683e6a1f430f56dd05e064"
+    },
+    {
+      "category": "solo_ensayo",
+      "path": "docs/architecture/hu-vent-23/ensayo-select-editor.mjs",
+      "sha256": "52fb1932bbf632724922eefbbb328ea4b14d063044b9348716a57b7074c46623"
+    },
+    {
+      "category": "solo_ensayo",
+      "path": "docs/architecture/hu-vent-21/fixture-estado-original.sql",
+      "sha256": "6d5b734eff148d179af3f9f2500ab118d95862f86add2f335718ec28ca3ad870"
+    },
+    {
+      "category": "documentacion",
+      "path": "docs/architecture/hu-vent-23/paquete-local.mjs",
+      "sha256": "c48bc30c2932a5b72e03f3046a1b69b1749a46c5184b6f2aaad2a2d4777a5a7f"
+    },
+    {
+      "category": "documentacion",
+      "path": "docs/architecture/hu-vent-23/paquete-instalacion.md",
+      "sha256": "5bb1c5ced2268231a82fc4e5c1ea73f20e3369b696a5d2939c2cd96317cb647d"
+    },
+    {
+      "category": "documentacion",
+      "path": "docs/architecture/hu-vent-23/guion-ventana-hoy.md",
+      "sha256": "8203b55f7e178b589a92b302dbff86a7dc8a1f7816524fae2a075463fa6e92e0"
+    },
+    {
+      "category": "documentacion",
+      "path": "docs/architecture/hu-vent-23/manifiesto-destino.md",
+      "sha256": "1e4567dc3e6936641006944d6721a9bfc9a7c330db0d1caae5025c376f850955"
+    },
+    {
+      "category": "documentacion",
+      "path": "docs/architecture/hu-vent-23/revision-consumidores.md",
+      "sha256": "33afd34727464e2fd64970f9989d4dceb29da1a287ca4b2155478107965caa18"
+    },
+    {
+      "category": "documentacion",
+      "path": "docs/architecture/hu-vent-21/informe-auditoria.md",
+      "sha256": "e31c209429b5347c54c0dedd9e55dddb17145ad134b78e5b0bcbc55c66012674"
+    },
+    {
+      "category": "documentacion",
+      "path": "docs/architecture/hu-vent-22/guia-sql-editor.md",
+      "sha256": "355e796e08b9925eaa3f8d775d9f25d9167cca389c164697cba0ecfc990329d4"
+    }
+  ]
+}

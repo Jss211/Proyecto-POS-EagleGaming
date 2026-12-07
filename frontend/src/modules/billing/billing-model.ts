@@ -4,7 +4,12 @@ export type DocumentType = "FACTURA" | "BOLETA" | "TICKET" | "NOTA_CREDITO"
 
 export type BillingStatus = "EMITIDO" | "ANULADO" | "PENDIENTE"
 
-export type BillingPaymentMethod = "Efectivo" | "Yape" | "Plin" | "Tarjeta" | "Transferencia"
+export type BillingPaymentMethod = "Efectivo" | "Yape" | "Plin" | "Tarjeta" | "Transferencia" | "Mixto"
+
+export interface BillingSaleStaff {
+  managerName?: string
+  sellerName?: string
+}
 
 export type CustomerDocType = "SIN_DOC" | "DNI" | "RUC"
 
@@ -29,6 +34,7 @@ export interface DemoInvoice {
   customerDocNumber: string
   customerAddress?: string
   paymentMethod: BillingPaymentMethod
+  saleStaff?: BillingSaleStaff
   items: BillingLineItem[]
   subtotalCents: number
   igvCents: number
@@ -50,6 +56,7 @@ export interface SeriesConfig {
 }
 
 export interface BillingEmitterConfig extends CompanyDetails {
+  email: string
   igvRate: number
 }
 
@@ -133,7 +140,16 @@ export const BILLING_PAYMENT_METHODS: BillingPaymentMethod[] = [
   "Plin",
   "Tarjeta",
   "Transferencia",
+  "Mixto",
 ]
+
+export function billingSaleDetails(invoice: DemoInvoice) {
+  return {
+    payment: invoice.paymentMethod.toUpperCase(),
+    manager: invoice.saleStaff?.managerName?.trim() || "No registrado",
+    seller: invoice.saleStaff?.sellerName?.trim() || "No registrado",
+  }
+}
 
 export function formatMoney(cents: number): string {
   const negative = cents < 0

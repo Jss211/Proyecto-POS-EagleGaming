@@ -6,9 +6,15 @@ export type RegistrationFields = {
   name: string
   barcode: string
   sku: string
+  brand?: string
   category: string
   price: string
   costPrice: string
+  stock?: string
+  minStock?: string
+  isActive?: boolean
+  imageUrl?: string
+  specs?: string
   description: string
 }
 
@@ -17,9 +23,15 @@ export type RegisterProductRequest = {
   barcode: string
   barcodeKind: BarcodeKind
   sku: string | null
+  brand?: string | null
   category: string
   price: string
   costPrice: string
+  stock?: number
+  minStock?: number
+  isActive?: boolean
+  imageUrl?: string | null
+  specs?: string | null
   description: string | null
 }
 
@@ -50,6 +62,13 @@ export function registrationBarcodeKey(barcode: string, kind: BarcodeKind): stri
   return gtin ? `gtin:${gtin}` : null
 }
 
+export function generateInternalBarcode(prefix = "EG"): string {
+  const cleanPrefix = prefix.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 6) || "EG"
+  const timestampPart = Date.now().toString().slice(-6)
+  const randomPart = Math.floor(100 + Math.random() * 900)
+  return `${cleanPrefix}-${timestampPart}${randomPart}`
+}
+
 export function validateRegistrationDraft(fields: Omit<RegistrationFields, "costPrice">, barcodeKind: BarcodeKind) {
   const { name, barcode, sku, category, price, description } = fields
   const invalid = (message: string) => ({ ok: false, error: { kind: "validation", message } } as const)
@@ -66,8 +85,16 @@ export function validateRegistrationDraft(fields: Omit<RegistrationFields, "cost
   if (!validMoney(salePrice)) return invalid("Ingresa un precio con hasta ocho enteros y dos decimales.")
 
   const request: Omit<RegisterProductRequest, "costPrice"> = {
-    name: name.trim(), barcode, barcodeKind, sku: sku || null, category: category.trim(),
-    price: salePrice, description: description.trim() || null,
+    name: name.trim(),
+    barcode,
+    barcodeKind,
+    sku: sku || null,
+    brand: fields.brand?.trim() || null,
+    category: category.trim(),
+    price: salePrice,
+    specs: fields.specs?.trim() || null,
+    imageUrl: fields.imageUrl?.trim() || null,
+    description: description.trim() || null,
   }
   return { ok: true, request } as const
 }
@@ -80,20 +107,79 @@ export function validateRegistration(fields: RegistrationFields, barcodeKind: Ba
   if (!draft.ok) return draft
   const costPrice = decimal(fields.costPrice)
   if (!validMoney(costPrice)) {
-    return { ok: false, error: { kind: "validation", message: "Ingresa un costo con hasta ocho enteros y dos decimales." } } as const
+    return { ok: false, error: { kind: "validation", message: "Ingresa un costo de compra válido (ej. 120.50)." } } as const
   }
-  return { ok: true, request: { ...draft.request, costPrice } } as const
+
+  const rawStock = (fields.stock ?? "0").trim()
+  if (!/^\d+$/.test(rawStock) || Number(rawStock) > 2147483647) {
+    return { ok: false, error: { kind: "validation", message: "El stock inicial debe ser un número entero mayor o igual a 0." } } as const
+  }
+
+  const rawMinStock = (fields.minStock ?? "5").trim()
+  if (!/^\d+$/.test(rawMinStock) || Number(rawMinStock) > 2147483647) {
+    return { ok: false, error: { kind: "validation", message: "El stock mínimo debe ser un número entero mayor o igual a 0." } } as const
+  }
+
+  if (fields.imageUrl?.trim()) {
+    const url = fields.imageUrl.trim()
+    if (!/^https?:\/\/\S+$/i.test(url) && !url.startsWith("/")) {
+      return { ok: false, error: { kind: "validation", message: "La URL de la imagen debe empezar con http:// o https://." } } as const
+    }
+  }
+
+  return {
+    ok: true,
+    request: {
+      ...draft.request,
+      costPrice,
+      stock: Number(rawStock),
+      minStock: Number(rawMinStock),
+      isActive: fields.isActive ?? true,
+    },
+  } as const
 }
 
 type RegistrationRpc = (
   name: "register_product",
-  args: { p_product: RegisterProductRequest },
-) => PromiseLike<{ data: unknown; error: { code?: string } | null; status?: number }>
+  args: { p_product: Record<string, unknown> },
+) => PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null; status?: number }>
+
+function toBasePayload(request: RegisterProductRequest) {
+  return {
+    name: request.name,
+    barcode: request.barcode,
+    barcodeKind: request.barcodeKind,
+    sku: request.sku,
+    category: request.category,
+    price: request.price,
+    costPrice: request.costPrice,
+    description: request.description,
+  }
+}
 
 export function createProductRegistrationService(rpc: RegistrationRpc): RegistrationAccess["save"] {
   return async request => {
     try {
-      const { data, error, status } = await rpc("register_product", { p_product: request })
+      let { data, error, status } = await rpc("register_product", { p_product: request })
+
+      // Compatibilidad: si la base de datos aún tiene la versión anterior de register_product
+      if (error?.code === "22023" && /campos de registro inválidos/i.test(error.message ?? "")) {
+        const hasExtendedData = Boolean(
+          request.imageUrl || request.brand || request.specs ||
+          (request.stock && request.stock > 0) || (request.minStock !== undefined && request.minStock !== 5),
+        )
+        if (hasExtendedData) {
+          return {
+            ok: false,
+            error: {
+              kind: "validation",
+              message: "Falta ejecutar el script SQL 'docs/architecture/hu-prod-03/productos-imagen-y-campos.sql' en Supabase para guardar imagen, marca, especificaciones y stock inicial.",
+            },
+          }
+        }
+        ;({ data, error, status } = await rpc("register_product", { p_product: toBasePayload(request) }))
+      }
+
       if (error?.code === "23505") {
         return { ok: false, error: { kind: "duplicate", message: "Ya existe un producto con ese código, su GTIN equivalente o ese SKU." } }
       }

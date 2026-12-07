@@ -11,6 +11,7 @@ import {
   Plus,
   Receipt,
   Search,
+  Shuffle,
   Smartphone,
   Trash2,
   User,
@@ -25,6 +26,7 @@ import {
   formatMoney,
   type BillingLineItem,
   type BillingPaymentMethod,
+  type BillingSaleStaff,
   type CustomerDocType,
   type DocumentType,
   type SeriesConfig,
@@ -40,6 +42,7 @@ interface EmitPayload {
   customerDocNumber: string
   customerAddress?: string
   paymentMethod: BillingPaymentMethod
+  saleStaff?: BillingSaleStaff
   items: BillingLineItem[]
   igvRate: number
 }
@@ -58,6 +61,7 @@ const PAYMENT_ICONS: Record<BillingPaymentMethod, typeof Wallet> = {
   Plin: Smartphone,
   Tarjeta: CreditCard,
   Transferencia: Landmark,
+  Mixto: Shuffle,
 }
 
 const DOC_OPTIONS: {
@@ -82,7 +86,8 @@ export default function BillingEmitModal({
   const [customerName, setCustomerName] = useState("")
   const [docNumber, setDocNumber] = useState("")
   const [address, setAddress] = useState("")
-  const [paymentMethod, setPaymentMethod] = useState<BillingPaymentMethod>("Yape")
+  const [paymentMethod, setPaymentMethod] = useState<BillingPaymentMethod | null>(null)
+  const [saleStaff, setSaleStaff] = useState<BillingSaleStaff>({})
   const [igvRate, setIgvRate] = useState(defaultIgvRate)
   const [selectedProductId, setSelectedProductId] = useState(BILLING_DEMO_PRODUCTS[0].id)
   const [items, setItems] = useState<BillingLineItem[]>([
@@ -206,6 +211,11 @@ export default function BillingEmitModal({
       }
     }
 
+    if (!paymentMethod) {
+      setError("Selecciona el método de pago de la venta DEMO.")
+      return
+    }
+
     const customerDocType: CustomerDocType =
       docType === "FACTURA"
         ? "RUC"
@@ -220,6 +230,7 @@ export default function BillingEmitModal({
       customerDocNumber: docType === "TICKET" ? "—" : docNumber.replace(/\D/g, "") || "—",
       customerAddress: docType === "FACTURA" ? address.trim() : undefined,
       paymentMethod,
+      saleStaff,
       items,
       igvRate,
     })
@@ -228,6 +239,8 @@ export default function BillingEmitModal({
     setCustomerName("")
     setDocNumber("")
     setAddress("")
+    setPaymentMethod(null)
+    setSaleStaff({})
     setLookupHint(null)
     setError(null)
     onClose()
@@ -542,6 +555,7 @@ export default function BillingEmitModal({
                           key={method}
                           type="button"
                           onClick={() => setPaymentMethod(method)}
+                          aria-pressed={active}
                           className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 text-xs font-semibold transition-colors ${
                             active
                               ? "border-[#ed1450] bg-rose-50 text-[#cf1045]"
@@ -597,6 +611,28 @@ export default function BillingEmitModal({
                   </div>
                 </div>
               </div>
+
+              <fieldset className="grid gap-3 sm:grid-cols-2">
+                <legend className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">Responsables de la venta DEMO</legend>
+                <label className="text-xs font-medium text-zinc-600">
+                  Encargado(a) de la tienda (opcional)
+                  <input
+                    value={saleStaff.managerName ?? ""}
+                    maxLength={160}
+                    onChange={e => setSaleStaff(prev => ({ ...prev, managerName: e.target.value }))}
+                    className="mt-1 block min-h-10 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-800 focus:border-[#ed1450] focus:outline-none"
+                  />
+                </label>
+                <label className="text-xs font-medium text-zinc-600">
+                  Vendedor o cajero de esta venta (opcional)
+                  <input
+                    value={saleStaff.sellerName ?? ""}
+                    maxLength={160}
+                    onChange={e => setSaleStaff(prev => ({ ...prev, sellerName: e.target.value }))}
+                    className="mt-1 block min-h-10 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-800 focus:border-[#ed1450] focus:outline-none"
+                  />
+                </label>
+              </fieldset>
 
               {error && (
                 <div role="alert" className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-[#cf1045]">

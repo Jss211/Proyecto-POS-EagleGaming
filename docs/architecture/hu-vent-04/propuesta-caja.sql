@@ -1,0 +1,33 @@
+-- VENT-04. Propuesta para revisión. Sin DDL, grants ni funciones ejecutables.
+--
+-- El repositorio modela cash_register_shifts con id, cashierId, initialAmount,
+-- expectedAmount, finalAmount, difference, status, openedAt y closedAt.
+-- La FK de sales.shiftId vincula la venta. Confirmar tipos y ACL en un entorno
+-- independiente antes de diseñar el contrato definitivo de transporte.
+--
+-- Apertura: autenticar con la identidad de Auth, comprobar perfil servidor
+-- ADMIN o CAJERO (mismo alcance de confirm_sale, sujeto a revisión de Caja)
+-- y validar céntimos enteros no negativos. Generar id y hora UTC en servidor.
+-- Revisar duplicados existentes antes de aprobar un índice único parcial sobre
+-- cashierId para ABIERTO. La restricción debe decidir aperturas concurrentes.
+--
+-- Lectura: limitar por identidad autenticada y estado ABIERTO. Distinguir
+-- ausencia, turno ambiguo y permiso denegado. No autorizar por correo ni por
+-- un cashierId proporcionado por el navegador. Verificar RLS y devolver solo
+-- las columnas requeridas para el checkout.
+--
+-- Cierre: validar identidad y tomar FOR UPDATE sobre el mismo turno antes de
+-- calcular importes. confirm_sale toma FOR SHARE al comprobar su turno abierto.
+-- Usar READ COMMITTED y calcular el total en una sentencia posterior al bloqueo
+-- para incluir las ventas que terminaron mientras se esperaba. Contar ventas
+-- COMPLETADA en EFECTIVO del turno por su total, no por efectivo entregado.
+-- Conciliar la política de anulaciones, devoluciones e ingresos/egresos reales
+-- antes de incluirlos. Persistir esperado, contado, diferencia y hora servidor
+-- junto con CERRADO en la misma transacción. Revisar reintentos de apertura y cierre.
+--
+-- Recuperación de venta: definir una consulta de solo lectura por request_id y
+-- actor autenticado sobre sales_private.requests, sin exponer payload ni abrir
+-- acceso directo a la tabla. Devolver el recibo autorizado si está confirmado.
+-- Ausencia de fila puede ser una solicitud aún en curso o un rollback, por lo
+-- que no autoriza automáticamente a crear otra venta ni a repetirla. Definir
+-- conciliación para solicitudes en vuelo, conflictos y expiración antes de habilitar.
