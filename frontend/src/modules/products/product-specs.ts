@@ -120,15 +120,36 @@ export function parseSpecs(raw: string | null | undefined): {
   return { subcategory, entries }
 }
 
-const SKIP_TITLE_SPEC_KEYS = new Set(["garantía", "garantia", "rawcategoria", "tipo"])
+const SKIP_TITLE_SPEC_KEYS = new Set(["garantía", "garantia", "rawcategoria", "tipo", "marca", "sku"])
 
-export function buildFullTitleWithSpecs(baseTitle: string, entries: SpecEntry[]): string {
+export function buildFullTitleWithSpecs(baseTitle: string, entries: SpecEntry[], sku?: string | null): string {
   const cleanBase = baseTitle.trim()
+  const cleanSku = sku?.trim().toLowerCase()
   const extras = entries
     .filter(e => e.value.trim() && !SKIP_TITLE_SPEC_KEYS.has(e.key.trim().toLowerCase()))
     .map(e => e.value.trim())
-    .filter(val => !cleanBase.toLowerCase().includes(val.toLowerCase()))
+    .filter(val => {
+      const lowerVal = val.toLowerCase()
+      if (cleanSku && lowerVal === cleanSku) return false
+      return !cleanBase.toLowerCase().includes(lowerVal)
+    })
 
   if (!extras.length) return cleanBase
   return cleanBase ? `${cleanBase} | ${extras.join(" | ")}` : extras.join(" | ")
+}
+
+export function buildCardDisplayTitle(
+  name: string | null | undefined,
+  rawSpecs: string | null | undefined,
+  sku?: string | null,
+): {
+  displayTitle: string
+  subcategory: string
+} {
+  const cleanName = name?.trim() || "Producto sin nombre"
+  const { subcategory, entries } = parseSpecs(rawSpecs)
+  return {
+    displayTitle: buildFullTitleWithSpecs(cleanName, entries, sku),
+    subcategory,
+  }
 }

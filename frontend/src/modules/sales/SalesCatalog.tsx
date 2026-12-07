@@ -1,9 +1,11 @@
 import { useId } from "react"
-import { Search, Plus, Eye, Cpu, MemoryStick, Keyboard, Mouse, Monitor, Headphones, HardDrive, CircuitBoard, PackageSearch, ScanLine, Package, Check, AlertTriangle } from "lucide-react"
+import { Search, Plus, Eye, Cpu, MemoryStick, Keyboard, Mouse, Monitor, Headphones, HardDrive, CircuitBoard, PackageSearch, ScanLine, Package, Check, AlertTriangle, Star } from "lucide-react"
+import { buildCardDisplayTitle } from "../products/product-specs"
 import type { SalesProduct } from "./sales-product"
 import { formatSalesMoney, type CartItem } from "./sales-model"
 
 const productIcons: Record<string, typeof Cpu> = { "Tarjetas gráficas": CircuitBoard, Procesadores: Cpu, "Memorias RAM": MemoryStick, Teclados: Keyboard, Mouse, Monitores: Monitor, Audífonos: Headphones, Almacenamiento: HardDrive }
+const STAR_INDICES = [0, 1, 2, 3, 4]
 
 interface CatalogProps {
   demo: boolean
@@ -79,23 +81,20 @@ export default function SalesCatalog({ demo, categories, products, cart, query, 
       </p>
 
       {products.length ? (
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+        <ul className="grid grid-cols-1 justify-items-center gap-3.5 sm:grid-cols-[repeat(auto-fill,minmax(215px,1fr))] sm:justify-items-stretch">
           {products.map(product => {
             const Icon = Object.prototype.hasOwnProperty.call(productIcons, product.category) ? productIcons[product.category] : Package
             const quantity = cart.find(item => item.productId === product.id)?.quantity ?? 0
             const atLimit = quantity >= product.available
-            const subtitleItems = [
-              product.category,
-              ...(product.specifications?.slice(0, 2).map(s => {
-                const idx = s.indexOf(":")
-                return idx > 0 ? s.slice(idx + 1).trim() : s
-              }) ?? []),
-            ].filter(Boolean)
+
+            const rawSpecs = product.specifications?.join("\n") || (demo ? product.detail.replace(/ · /g, "\n") : "")
+            const { displayTitle, subcategory } = buildCardDisplayTitle(product.name, rawSpecs, product.sku)
+            const catalogSubtitle = [product.category, subcategory, product.brand].filter(Boolean).join(", ")
 
             return (
               <li
                 key={product.id}
-                className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-zinc-200/90 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-rose-200 hover:shadow-lg motion-reduce:transition-none"
+                className="group flex w-full max-w-[260px] min-w-0 flex-col overflow-hidden rounded-2xl border border-zinc-200/90 bg-white font-sans shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-rose-200 hover:shadow-lg motion-reduce:transition-none"
               >
                 {/* Imagen amplia arriba, clicable para ver ficha */}
                 <div
@@ -108,17 +107,21 @@ export default function SalesCatalog({ demo, categories, products, cart, query, 
                       onDetails(product)
                     }
                   }}
-                  className="relative flex h-56 cursor-pointer items-center justify-center overflow-hidden bg-white px-3 pt-6 pb-2"
+                  className="relative flex h-48 cursor-pointer items-center justify-center overflow-hidden bg-white px-3 pt-6 pb-1.5"
                 >
-                  {product.brand && (
-                    <span className="absolute right-0 top-0 z-10 rounded-bl-xl bg-[#ed1450] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white shadow-sm">
-                      {product.brand}
+                  {quantity > 0 ? (
+                    <span className="absolute left-3.5 top-3 z-10 rounded-full bg-zinc-900 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-sm">
+                      {quantity} en carrito
+                    </span>
+                  ) : (
+                    <span className="absolute left-3.5 top-3 z-10 text-[10px] font-black tracking-tight text-zinc-400">
+                      EAGLE<span className="text-[#ed1450]">GAMING</span>
                     </span>
                   )}
 
-                  {quantity > 0 && (
-                    <span className="absolute left-3 top-3 z-10 rounded-full bg-zinc-900 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-sm">
-                      {quantity} en carrito
+                  {product.brand && (
+                    <span className="absolute right-0 top-0 z-10 rounded-bl-xl bg-[#ed1450] px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-white shadow-sm">
+                      {product.brand}
                     </span>
                   )}
 
@@ -127,29 +130,36 @@ export default function SalesCatalog({ demo, categories, products, cart, query, 
                       src={product.imageUrl}
                       alt={product.name}
                       loading="lazy"
-                      className="h-48 w-full object-contain transition-transform duration-300 group-hover:scale-105"
+                      className="h-40 w-full object-contain transition-transform duration-300 group-hover:scale-105"
                     />
                   ) : (
-                    <div className="grid h-36 w-36 place-items-center rounded-2xl border border-dashed border-zinc-200 bg-zinc-50 text-zinc-300 transition-colors group-hover:border-rose-200 group-hover:text-rose-300">
-                      <Icon size={48} strokeWidth={1.5} aria-hidden="true" />
+                    <div className="grid h-32 w-32 place-items-center rounded-2xl border border-dashed border-zinc-200 bg-zinc-50 text-zinc-300 transition-colors group-hover:border-rose-200 group-hover:text-rose-300">
+                      <Icon size={44} strokeWidth={1.5} aria-hidden="true" />
                     </div>
                   )}
                 </div>
 
-                {/* Cuerpo de tarjeta estilo e-commerce */}
-                <div className="flex flex-1 flex-col px-4 pb-4 pt-1">
+                {/* Cuerpo estilo tarjeta e-commerce */}
+                <div className="flex flex-1 flex-col px-3.5 pb-3.5 pt-1">
                   <h4
                     onClick={() => onDetails(product)}
-                    className="cursor-pointer break-words text-[14px] font-bold leading-snug text-zinc-900 transition-colors hover:text-[#cf1045]"
+                    className="cursor-pointer break-words text-[13px] font-bold uppercase leading-snug text-zinc-800 transition-colors hover:text-[#cf1045]"
                   >
-                    {product.name}
+                    {displayTitle}
                   </h4>
 
-                  <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
-                    {subtitleItems.join(", ")}
+                  <p className="mt-1.5 text-xs text-zinc-400">
+                    {catalogSubtitle}
                   </p>
 
-                  <div className="mt-auto pt-3">
+                  {/* Fila de 5 estrellas */}
+                  <div className="mt-2 flex items-center gap-0.5" aria-hidden="true">
+                    {STAR_INDICES.map(idx => (
+                      <Star key={idx} size={14} className="text-zinc-300" strokeWidth={1.75} />
+                    ))}
+                  </div>
+
+                  <div className="mt-auto pt-2.5">
                     {/* Indicador de stock */}
                     <div className="flex items-center gap-1.5 text-xs font-semibold">
                       {product.stockVerified === false ? (
@@ -158,9 +168,9 @@ export default function SalesCatalog({ demo, categories, products, cart, query, 
                           Stock no verificable
                         </span>
                       ) : product.available > 0 ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-600">
-                          <Check size={14} strokeWidth={2.5} aria-hidden="true" />
-                          En stock ({product.available})
+                        <span className="inline-flex items-center gap-1 text-zinc-700">
+                          <Check size={14} strokeWidth={2.5} className="text-emerald-600" aria-hidden="true" />
+                          En stock <span className="font-normal text-zinc-500">({product.available})</span>
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-[#cf1045]">
@@ -171,7 +181,7 @@ export default function SalesCatalog({ demo, categories, products, cart, query, 
                     </div>
 
                     {/* Precio */}
-                    <p className="mt-1 text-xl font-extrabold tracking-tight text-[#ed1450] tabular-nums">
+                    <p className="mt-2 text-lg font-bold tracking-tight text-[#ed1450] tabular-nums">
                       {formatSalesMoney(product.priceCents)}
                     </p>
 
@@ -181,7 +191,7 @@ export default function SalesCatalog({ demo, categories, products, cart, query, 
                       disabled={atLimit}
                       onClick={() => onAdd(product)}
                       aria-label={`Agregar ${product.name} al carrito`}
-                      className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-[#ed1450] px-3 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#d01046] disabled:bg-zinc-200 disabled:text-zinc-500"
+                      className="mt-2.5 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-[#ed1450] px-3 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#d01046] disabled:bg-zinc-200 disabled:text-zinc-500"
                     >
                       <Plus size={15} aria-hidden="true" />
                       {product.stockVerified === false
@@ -193,16 +203,16 @@ export default function SalesCatalog({ demo, categories, products, cart, query, 
                         : "Añadir Al Carrito"}
                     </button>
 
-                    {/* Pie con SKU y botón Ver detalles */}
-                    <div className="mt-2.5 flex items-center justify-between gap-2 pt-1 text-[11px] text-zinc-400">
-                      <span className="truncate">
-                        SKU: <span className="font-mono font-medium text-zinc-500">{product.sku || "—"}</span>
+                    {/* Pie con SKU y botón Ver ficha */}
+                    <div className="mt-2.5 flex items-center justify-between gap-2 pt-1 text-xs">
+                      <span className="truncate font-semibold text-zinc-700">
+                        SKU: <span className="font-normal text-zinc-400">{product.sku || "—"}</span>
                       </span>
                       <button
                         type="button"
                         onClick={() => onDetails(product)}
                         aria-label={`Ver detalles de ${product.name}`}
-                        className="inline-flex shrink-0 items-center gap-1 font-semibold text-zinc-500 transition-colors hover:text-[#cf1045]"
+                        className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-zinc-500 transition-colors hover:text-[#cf1045]"
                       >
                         <Eye size={13} aria-hidden="true" />
                         Ver ficha

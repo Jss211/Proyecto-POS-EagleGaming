@@ -2,9 +2,6 @@ import { useState, useMemo } from "react"
 import { motion } from "framer-motion"
 import {
   TrendingUp,
-  CreditCard,
-  Smartphone,
-  Banknote,
   Download,
   Printer,
   ShoppingBag,
@@ -14,15 +11,29 @@ import {
 } from "lucide-react"
 import {
   formatSoles,
+  type CategoryShareMetric,
   type PaymentChannelShare,
   type ReportPeriod,
+  type RevenueSeriesPoint,
   type TopProductMetric,
 } from "./reports-model"
+import {
+  CategoryRevenueChart,
+  PaymentDonutChart,
+  RevenueTrendChart,
+  TopProductsChart,
+} from "./ReportsCharts"
+
+const PERIOD_LABELS: Record<ReportPeriod, string> = {
+  HOY: "Hoy por horas",
+  SEMANA: "Esta semana",
+  MES: "Este mes",
+  ANIO: "Todo el año",
+}
 
 export default function ReportsPage() {
   const [period, setPeriod] = useState<ReportPeriod>("MES")
 
-  // Datos analíticos reactivos según período
   const data = useMemo(() => {
     if (period === "HOY") {
       return {
@@ -30,15 +41,31 @@ export default function ReportsPage() {
         transactions: 14,
         avgTicket: 246.42,
         grossMargin: 29.4,
+        growthLabel: "+8.5% vs. ayer",
+        series: [
+          { label: "10am", amount: 320, transactions: 2 },
+          { label: "12pm", amount: 680, transactions: 3 },
+          { label: "2pm", amount: 490, transactions: 2 },
+          { label: "4pm", amount: 890, transactions: 3 },
+          { label: "6pm", amount: 720, transactions: 2 },
+          { label: "8pm", amount: 350, transactions: 2 },
+        ] as RevenueSeriesPoint[],
         channels: [
-          { channel: "Yape / Plin", amount: 1650.0, count: 8, percentage: 47.8, colorClass: "bg-purple-600" },
-          { channel: "Tarjetas POS", amount: 1250.0, count: 4, percentage: 36.2, colorClass: "bg-blue-600" },
-          { channel: "Efectivo", amount: 550.0, count: 2, percentage: 16.0, colorClass: "bg-emerald-600" },
+          { channel: "Yape / Plin", amount: 1650.0, count: 8, percentage: 47.8, colorHex: "#9333ea", colorClass: "bg-purple-600" },
+          { channel: "Tarjetas POS", amount: 1250.0, count: 4, percentage: 36.2, colorHex: "#2563eb", colorClass: "bg-blue-600" },
+          { channel: "Efectivo", amount: 550.0, count: 2, percentage: 16.0, colorHex: "#10b981", colorClass: "bg-emerald-600" },
         ] as PaymentChannelShare[],
+        categories: [
+          { category: "Monitores", amount: 1180, units: 3, percentage: 34, colorHex: "#18181b" },
+          { category: "Periféricos", amount: 950, units: 7, percentage: 28, colorHex: "#3f3f46" },
+          { category: "Almacenamiento", amount: 620, units: 2, percentage: 18, colorHex: "#52525b" },
+          { category: "Audio", amount: 420, units: 1, percentage: 12, colorHex: "#71717a" },
+          { category: "Accesorios", amount: 280, units: 1, percentage: 8, colorHex: "#a1a1aa" },
+        ] as CategoryShareMetric[],
         topProducts: [
-          { name: "Teclado mecánico RGB Switch Red", category: "Periféricos", unitsSold: 5, totalSales: 950.0, percentage: 85 },
-          { name: "Mouse gamer óptico 8000 DPI", category: "Periféricos", unitsSold: 4, totalSales: 480.0, percentage: 65 },
-          { name: "Monitor gaming TEROS TE-2417S 144Hz", category: "Monitores", unitsSold: 2, totalSales: 980.0, percentage: 50 },
+          { name: "Teclado mecánico RGB Switch Red", shortName: "Teclado RGB", category: "Periféricos", unitsSold: 5, totalSales: 950.0, percentage: 85 },
+          { name: "Monitor gaming TEROS TE-2417S 144Hz", shortName: "Monitor TEROS", category: "Monitores", unitsSold: 2, totalSales: 980.0, percentage: 88 },
+          { name: "Mouse gamer óptico 8000 DPI", shortName: "Mouse 8000 DPI", category: "Periféricos", unitsSold: 4, totalSales: 480.0, percentage: 65 },
         ] as TopProductMetric[],
       }
     }
@@ -49,17 +76,77 @@ export default function ReportsPage() {
         transactions: 78,
         avgTicket: 275.76,
         grossMargin: 28.2,
+        growthLabel: "+11.4% vs. semana previa",
+        series: [
+          { label: "Lun", amount: 2450, transactions: 9 },
+          { label: "Mar", amount: 3120, transactions: 11 },
+          { label: "Mié", amount: 2890, transactions: 10 },
+          { label: "Jue", amount: 3640, transactions: 13 },
+          { label: "Vie", amount: 4280, transactions: 15 },
+          { label: "Sáb", amount: 3750, transactions: 14 },
+          { label: "Dom", amount: 1380, transactions: 6 },
+        ] as RevenueSeriesPoint[],
         channels: [
-          { channel: "Yape / Plin", amount: 9850.0, count: 42, percentage: 45.8, colorClass: "bg-purple-600" },
-          { channel: "Tarjetas POS", amount: 7600.0, count: 24, percentage: 35.3, colorClass: "bg-blue-600" },
-          { channel: "Efectivo", amount: 4060.0, count: 12, percentage: 18.9, colorClass: "bg-emerald-600" },
+          { channel: "Yape / Plin", amount: 9850.0, count: 42, percentage: 45.8, colorHex: "#9333ea", colorClass: "bg-purple-600" },
+          { channel: "Tarjetas POS", amount: 7600.0, count: 24, percentage: 35.3, colorHex: "#2563eb", colorClass: "bg-blue-600" },
+          { channel: "Efectivo", amount: 4060.0, count: 12, percentage: 18.9, colorHex: "#10b981", colorClass: "bg-emerald-600" },
         ] as PaymentChannelShare[],
+        categories: [
+          { category: "Monitores", amount: 6880, units: 14, percentage: 32, colorHex: "#18181b" },
+          { category: "Periféricos", amount: 5420, units: 33, percentage: 25, colorHex: "#3f3f46" },
+          { category: "Componentes", amount: 4580, units: 9, percentage: 21, colorHex: "#52525b" },
+          { category: "PC Completa", amount: 2830, units: 2, percentage: 13, colorHex: "#71717a" },
+          { category: "Audio", amount: 1800, units: 10, percentage: 9, colorHex: "#a1a1aa" },
+        ] as CategoryShareMetric[],
         topProducts: [
-          { name: "Monitor gaming TEROS TE-2417S 144Hz", category: "Monitores", unitsSold: 12, totalSales: 5880.0, percentage: 95 },
-          { name: "Teclado mecánico RGB Switch Red", category: "Periféricos", unitsSold: 18, totalSales: 3420.0, percentage: 82 },
-          { name: "Tarjeta de video RTX 4060 8GB", category: "Componentes", unitsSold: 2, totalSales: 3580.0, percentage: 70 },
-          { name: "Mouse gamer óptico 8000 DPI", category: "Periféricos", unitsSold: 15, totalSales: 1800.0, percentage: 60 },
-          { name: "Headset gamer 7.1 Surround USB", category: "Audio", unitsSold: 10, totalSales: 1800.0, percentage: 48 },
+          { name: "Monitor gaming TEROS TE-2417S 144Hz", shortName: "Monitor TEROS", category: "Monitores", unitsSold: 12, totalSales: 5880.0, percentage: 95 },
+          { name: "Tarjeta de video RTX 4060 8GB", shortName: "RTX 4060", category: "Componentes", unitsSold: 2, totalSales: 3580.0, percentage: 70 },
+          { name: "Teclado mecánico RGB Switch Red", shortName: "Teclado RGB", category: "Periféricos", unitsSold: 18, totalSales: 3420.0, percentage: 82 },
+          { name: "Mouse gamer óptico 8000 DPI", shortName: "Mouse 8000 DPI", category: "Periféricos", unitsSold: 15, totalSales: 1800.0, percentage: 60 },
+          { name: "Headset gamer 7.1 Surround USB", shortName: "Headset 7.1", category: "Audio", unitsSold: 10, totalSales: 1800.0, percentage: 48 },
+        ] as TopProductMetric[],
+      }
+    }
+
+    if (period === "ANIO") {
+      return {
+        totalRevenue: 942500.0,
+        transactions: 3420,
+        avgTicket: 275.58,
+        grossMargin: 29.1,
+        growthLabel: "+22.6% vs. año anterior",
+        series: [
+          { label: "Ene", amount: 64200, transactions: 230 },
+          { label: "Feb", amount: 68900, transactions: 248 },
+          { label: "Mar", amount: 74500, transactions: 270 },
+          { label: "Abr", amount: 71200, transactions: 256 },
+          { label: "May", amount: 79400, transactions: 288 },
+          { label: "Jun", amount: 83100, transactions: 302 },
+          { label: "Jul", amount: 91800, transactions: 334 },
+          { label: "Ago", amount: 77600, transactions: 281 },
+          { label: "Sep", amount: 76300, transactions: 278 },
+          { label: "Oct", amount: 82900, transactions: 301 },
+          { label: "Nov", amount: 84920, transactions: 312 },
+          { label: "Dic", amount: 87680, transactions: 320 },
+        ] as RevenueSeriesPoint[],
+        channels: [
+          { channel: "Yape / Plin", amount: 452400.0, count: 1812, percentage: 48.0, colorHex: "#9333ea", colorClass: "bg-purple-600" },
+          { channel: "Tarjetas POS", amount: 329875.0, count: 1094, percentage: 35.0, colorHex: "#2563eb", colorClass: "bg-blue-600" },
+          { channel: "Efectivo", amount: 160225.0, count: 514, percentage: 17.0, colorHex: "#10b981", colorClass: "bg-emerald-600" },
+        ] as PaymentChannelShare[],
+        categories: [
+          { category: "PC Completa", amount: 310400, units: 150, percentage: 33, colorHex: "#18181b" },
+          { category: "Monitores", amount: 216700, units: 420, percentage: 23, colorHex: "#3f3f46" },
+          { category: "Componentes", amount: 198200, units: 390, percentage: 21, colorHex: "#52525b" },
+          { category: "Periféricos", amount: 141200, units: 940, percentage: 15, colorHex: "#71717a" },
+          { category: "Audio", amount: 76000, units: 410, percentage: 8, colorHex: "#a1a1aa" },
+        ] as CategoryShareMetric[],
+        topProducts: [
+          { name: "Monitor gaming TEROS TE-2417S 144Hz", shortName: "Monitor TEROS", category: "Monitores", unitsSold: 412, totalSales: 198600.0, percentage: 98 },
+          { name: "Tarjeta de video RTX 4060 8GB", shortName: "RTX 4060", category: "Componentes", unitsSold: 84, totalSales: 149520.0, percentage: 82 },
+          { name: "Teclado mecánico RGB Switch Red", shortName: "Teclado RGB", category: "Periféricos", unitsSold: 580, totalSales: 110200.0, percentage: 70 },
+          { name: "Headset gamer 7.1 Surround USB", shortName: "Headset 7.1", category: "Audio", unitsSold: 430, totalSales: 77400.0, percentage: 56 },
+          { name: "Mouse gamer óptico 8000 DPI", shortName: "Mouse 8000 DPI", category: "Periféricos", unitsSold: 510, totalSales: 61200.0, percentage: 49 },
         ] as TopProductMetric[],
       }
     }
@@ -70,26 +157,39 @@ export default function ReportsPage() {
       transactions: 312,
       avgTicket: 272.17,
       grossMargin: 28.8,
+      growthLabel: "+14.2% vs. mes previo",
+      series: [
+        { label: "Sem 1", amount: 18400, transactions: 68 },
+        { label: "Sem 2", amount: 21950, transactions: 81 },
+        { label: "Sem 3", amount: 19820, transactions: 74 },
+        { label: "Sem 4", amount: 24750, transactions: 89 },
+      ] as RevenueSeriesPoint[],
       channels: [
-        { channel: "Yape / Plin", amount: 39900.0, count: 165, percentage: 47.0, colorClass: "bg-purple-600" },
-        { channel: "Tarjetas POS", amount: 28870.0, count: 98, percentage: 34.0, colorClass: "bg-blue-600" },
-        { channel: "Efectivo", amount: 16150.0, count: 49, percentage: 19.0, colorClass: "bg-emerald-600" },
+        { channel: "Yape / Plin", amount: 39900.0, count: 165, percentage: 47.0, colorHex: "#9333ea", colorClass: "bg-purple-600" },
+        { channel: "Tarjetas POS", amount: 28870.0, count: 98, percentage: 34.0, colorHex: "#2563eb", colorClass: "bg-blue-600" },
+        { channel: "Efectivo", amount: 16150.0, count: 49, percentage: 19.0, colorHex: "#10b981", colorClass: "bg-emerald-600" },
       ] as PaymentChannelShare[],
+      categories: [
+        { category: "Monitores", amount: 26400, units: 52, percentage: 31, colorHex: "#18181b" },
+        { category: "Componentes", amount: 21200, units: 39, percentage: 25, colorHex: "#3f3f46" },
+        { category: "Periféricos", amount: 17800, units: 118, percentage: 21, colorHex: "#52525b" },
+        { category: "PC Completa", amount: 11960, units: 7, percentage: 14, colorHex: "#71717a" },
+        { category: "Audio", amount: 7560, units: 42, percentage: 9, colorHex: "#a1a1aa" },
+      ] as CategoryShareMetric[],
       topProducts: [
-        { name: "Monitor gaming TEROS TE-2417S 144Hz", category: "Monitores", unitsSold: 38, totalSales: 18620.0, percentage: 98 },
-        { name: "Teclado mecánico RGB Switch Red", category: "Periféricos", unitsSold: 54, totalSales: 10260.0, percentage: 84 },
-        { name: "Tarjeta de video RTX 4060 8GB", category: "Componentes", unitsSold: 7, totalSales: 12530.0, percentage: 76 },
-        { name: "Headset gamer 7.1 Surround USB", category: "Audio", unitsSold: 42, totalSales: 7560.0, percentage: 62 },
-        { name: "Mouse gamer óptico 8000 DPI", category: "Periféricos", unitsSold: 46, totalSales: 5520.0, percentage: 55 },
+        { name: "Monitor gaming TEROS TE-2417S 144Hz", shortName: "Monitor TEROS", category: "Monitores", unitsSold: 38, totalSales: 18620.0, percentage: 98 },
+        { name: "Tarjeta de video RTX 4060 8GB", shortName: "RTX 4060", category: "Componentes", unitsSold: 7, totalSales: 12530.0, percentage: 76 },
+        { name: "Teclado mecánico RGB Switch Red", shortName: "Teclado RGB", category: "Periféricos", unitsSold: 54, totalSales: 10260.0, percentage: 84 },
+        { name: "Headset gamer 7.1 Surround USB", shortName: "Headset 7.1", category: "Audio", unitsSold: 42, totalSales: 7560.0, percentage: 62 },
+        { name: "Mouse gamer óptico 8000 DPI", shortName: "Mouse 8000 DPI", category: "Periféricos", unitsSold: 46, totalSales: 5520.0, percentage: 55 },
       ] as TopProductMetric[],
     }
   }, [period])
 
-  // Exportar reporte a formato CSV real para Excel
   const handleExportCSV = () => {
     const rows = [
       ["Reporte de Rendimiento - EagleGaming Store"],
-      ["Periodo", period],
+      ["Periodo", PERIOD_LABELS[period]],
       ["Fecha de Exportacion", new Date().toLocaleDateString("es-PE")],
       [],
       ["METRICAS GENERALES"],
@@ -129,7 +229,7 @@ export default function ReportsPage() {
             </span>
           </div>
           <p className="mt-1 text-sm text-zinc-500">
-            Métricas de facturación, canales de cobro (Yape vs Tarjeta vs Efectivo) y rotación de productos gaming.
+            Gráficos interactivos de facturación, medios de cobro (Yape, Tarjeta y Efectivo) y rotación de hardware.
           </p>
         </div>
 
@@ -151,12 +251,12 @@ export default function ReportsPage() {
         </div>
       </div>
 
-      {/* Selector de Período con Animación */}
-      <div className="flex items-center justify-between rounded-2xl border border-zinc-200 bg-white p-3 shadow-sm">
+      {/* Selector de Período */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-zinc-200 bg-white p-3 shadow-sm">
         <span className="text-xs font-bold text-zinc-700 uppercase tracking-wider pl-2">
           Período del Informe:
         </span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {[
             { id: "HOY", label: "Hoy" },
             { id: "SEMANA", label: "Esta Semana" },
@@ -168,11 +268,18 @@ export default function ReportsPage() {
               <button
                 key={tab.id}
                 onClick={() => setPeriod(tab.id as ReportPeriod)}
-                className={`relative rounded-xl px-4 py-1.5 text-xs font-semibold transition-all ${
-                  active ? "text-white bg-[#ed1450] shadow-md shadow-rose-500/20" : "text-zinc-600 hover:bg-zinc-100"
+                className={`relative rounded-xl px-4 py-1.5 text-xs font-semibold transition-colors ${
+                  active ? "text-white" : "text-zinc-600 hover:bg-zinc-100"
                 }`}
               >
-                {tab.label}
+                {active && (
+                  <motion.span
+                    layoutId="reportPeriodPill"
+                    transition={{ type: "spring", stiffness: 360, damping: 30 }}
+                    className="absolute inset-0 rounded-xl bg-[#ed1450] shadow-md shadow-rose-500/20"
+                  />
+                )}
+                <span className="relative z-10">{tab.label}</span>
               </button>
             )
           })}
@@ -181,7 +288,6 @@ export default function ReportsPage() {
 
       {/* KPIs Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Total Facturado */}
         <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
@@ -195,11 +301,10 @@ export default function ReportsPage() {
             {formatSoles(data.totalRevenue)}
           </p>
           <div className="mt-1 flex items-center gap-1 text-xs text-emerald-600 font-semibold">
-            <ArrowUpRight size={14} /> +14.2% vs. período previo
+            <ArrowUpRight size={14} /> {data.growthLabel}
           </div>
         </div>
 
-        {/* Transacciones */}
         <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
@@ -215,7 +320,6 @@ export default function ReportsPage() {
           <p className="mt-1 text-xs text-zinc-500">Operaciones en caja y POS</p>
         </div>
 
-        {/* Ticket Promedio */}
         <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
@@ -231,7 +335,6 @@ export default function ReportsPage() {
           <p className="mt-1 text-xs text-zinc-500">Gasto promedio por cliente</p>
         </div>
 
-        {/* Margen Bruto */}
         <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
@@ -248,98 +351,21 @@ export default function ReportsPage() {
         </div>
       </div>
 
-      {/* Gráficos Visuales de Análisis */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Gráfico 1: Desglose por Medio de Pago (Yape vs Tarjeta vs Efectivo) */}
-        <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-bold text-zinc-900">Distribución por Método de Cobro</h2>
-              <p className="text-xs text-zinc-500">Participación real de dinero digital y físico</p>
-            </div>
-            <div className="flex items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1 text-purple-700 font-semibold">
-                <Smartphone size={14} /> Yape {data.channels[0].percentage}%
-              </span>
-            </div>
-          </div>
+      {/* Gráfico principal: Evolución temporal (Curva / Barras) */}
+      <RevenueTrendChart
+        series={data.series}
+        totalRevenue={data.totalRevenue}
+        periodLabel={PERIOD_LABELS[period]}
+      />
 
-          <div className="space-y-4 pt-2">
-            {data.channels.map(channel => (
-              <div key={channel.channel} className="space-y-1.5">
-                <div className="flex justify-between text-xs">
-                  <span className="font-semibold text-zinc-800 flex items-center gap-1.5">
-                    {channel.channel === "Yape / Plin" ? (
-                      <Smartphone size={14} className="text-purple-600" />
-                    ) : channel.channel === "Tarjetas POS" ? (
-                      <CreditCard size={14} className="text-blue-600" />
-                    ) : (
-                      <Banknote size={14} className="text-emerald-600" />
-                    )}
-                    {channel.channel}
-                  </span>
-                  <div className="space-x-2">
-                    <span className="text-zinc-500">{channel.count} ops.</span>
-                    <strong className="text-zinc-900 font-mono">{formatSoles(channel.amount)}</strong>
-                    <span className="text-xs font-bold text-[#ed1450]">({channel.percentage}%)</span>
-                  </div>
-                </div>
-                {/* Barra de progreso animada */}
-                <div className="h-3 w-full bg-zinc-100 rounded-full overflow-hidden">
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${channel.percentage}%` }}
-                    transition={{ duration: 0.8, ease: "easeOut" }}
-                    className={`h-full ${channel.colorClass} rounded-full`}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="pt-3 border-t border-zinc-100 text-xs text-zinc-500 bg-zinc-50/60 p-3 rounded-xl">
-            💡 <strong>Dato clave:</strong> El <strong>{data.channels[0].percentage + data.channels[1].percentage}%</strong> de tus ventas se cobran de manera 100% digital (Yape y POS), reduciendo el riesgo de manejar efectivo en tienda.
-          </div>
-        </div>
-
-        {/* Gráfico 2: Ranking Top 5 Productos Gaming */}
-        <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-bold text-zinc-900">Top Productos Más Vendidos</h2>
-              <p className="text-xs text-zinc-500">Periféricos y componentes con mayor rotación</p>
-            </div>
-            <span className="text-xs font-bold text-zinc-400 uppercase">Ranking</span>
-          </div>
-
-          <div className="space-y-3 pt-2">
-            {data.topProducts.map((prod, idx) => (
-              <div key={prod.name} className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-zinc-900 text-[10px] font-bold text-white">
-                      {idx + 1}
-                    </span>
-                    <span className="font-semibold text-zinc-800">{prod.name}</span>
-                  </div>
-                  <div className="space-x-2 text-right">
-                    <span className="text-zinc-500 font-medium">{prod.unitsSold} uds.</span>
-                    <strong className="text-zinc-900 font-mono">{formatSoles(prod.totalSales)}</strong>
-                  </div>
-                </div>
-                <div className="h-2.5 w-full bg-zinc-100 rounded-full overflow-hidden">
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${prod.percentage}%` }}
-                    transition={{ duration: 0.8, ease: "easeOut", delay: idx * 0.1 }}
-                    className="h-full bg-gradient-to-r from-rose-500 to-[#ed1450] rounded-full"
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+      {/* Gráficos medios: Dona de Métodos de Cobro + Top Productos */}
+      <div className="grid grid-cols-1 gap-6 2xl:grid-cols-2">
+        <PaymentDonutChart channels={data.channels} totalRevenue={data.totalRevenue} />
+        <TopProductsChart products={data.topProducts} />
       </div>
+
+      {/* Gráfico inferior: Barras por Categoría de Hardware */}
+      <CategoryRevenueChart categories={data.categories} />
     </div>
   )
 }

@@ -1,7 +1,9 @@
 import { motion } from "framer-motion"
-import { AlertTriangle, Check, ClipboardList, Eye, Package, Pencil, Power, Trash2 } from "lucide-react"
-import { parseSpecs } from "./product-specs"
+import { AlertTriangle, Check, ClipboardList, Eye, Package, Pencil, Power, Star, Trash2 } from "lucide-react"
+import { buildCardDisplayTitle } from "./product-specs"
 import { formatPrice } from "./products-demo"
+
+const STAR_INDICES = [0, 1, 2, 3, 4]
 
 export interface CardProductLike {
   id: string
@@ -38,8 +40,7 @@ export default function ProductCard({
   onChangeStatus?: () => void
   onDelete?: () => void
 }) {
-  const title = product.name?.trim() || "Producto sin nombre"
-  const { subcategory, entries: specEntries } = parseSpecs(product.specs)
+  const { displayTitle, subcategory } = buildCardDisplayTitle(product.name, product.specs, product.sku)
   const numericStock = product.stock === "" || product.stock === null || product.stock === undefined
     ? null
     : Number(product.stock)
@@ -47,24 +48,14 @@ export default function ProductCard({
   const isActive = status === "Activo"
   const statusAction = isActive ? "Desactivar" : "Activar"
 
-  // Línea limpia de categoría + características destacadas en texto sutil (sin cajas saturadas)
-  const specHighlights = specEntries
-    .filter(spec => {
-      const lower = spec.key.trim().toLowerCase()
-      return lower !== "rawcategoria" && lower !== "marca"
-    })
-    .slice(0, 3)
-    .map(spec => spec.value || spec.key)
-    .filter(Boolean)
-
-  const subtitleParts = [product.category, subcategory, ...specHighlights].filter(Boolean)
+  const catalogSubtitle = [product.category, subcategory, product.brand].filter(Boolean).join(", ")
 
   return (
     <motion.article
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2, delay: Math.min(index * 0.03, 0.25) }}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-zinc-200/90 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-rose-200 hover:shadow-lg"
+      className="group flex w-full max-w-[260px] flex-col overflow-hidden rounded-2xl border border-zinc-200/90 bg-white font-sans shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-rose-200 hover:shadow-lg"
     >
       {/* Área superior limpia en blanco con imagen amplia */}
       <div
@@ -77,7 +68,7 @@ export default function ProductCard({
             onDetails()
           }
         }}
-        className="relative flex h-56 cursor-pointer items-center justify-center overflow-hidden bg-white px-3 pt-6 pb-2"
+        className="relative flex h-48 cursor-pointer items-center justify-center overflow-hidden bg-white px-3 pt-6 pb-1.5"
       >
         {/* Indicador sutil arriba a la izquierda */}
         <div className="absolute left-3.5 top-3 z-10 flex items-center gap-1.5">
@@ -99,9 +90,9 @@ export default function ProductCard({
           )}
         </div>
 
-        {/* Cinta de marca en la esquina superior derecha (estilo tienda gaming) */}
+        {/* Cinta de marca en la esquina superior derecha */}
         {product.brand && (
-          <span className="absolute right-0 top-0 z-10 rounded-bl-xl bg-[#ed1450] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white shadow-sm">
+          <span className="absolute right-0 top-0 z-10 rounded-bl-xl bg-[#ed1450] px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-white shadow-sm">
             {product.brand}
           </span>
         )}
@@ -109,9 +100,9 @@ export default function ProductCard({
         {product.imageUrl ? (
           <img
             src={product.imageUrl}
-            alt={title}
+            alt={displayTitle}
             loading="lazy"
-            className="h-48 w-full object-contain transition-transform duration-300 group-hover:scale-105"
+            className="h-40 w-full object-contain transition-transform duration-300 group-hover:scale-105"
           />
         ) : (
           <div className="grid h-32 w-32 place-items-center rounded-2xl border border-dashed border-zinc-200 bg-zinc-50 text-zinc-300 transition-colors group-hover:border-rose-200 group-hover:text-rose-300">
@@ -121,19 +112,26 @@ export default function ProductCard({
       </div>
 
       {/* Cuerpo limpio de la tarjeta */}
-      <div className="flex flex-1 flex-col px-4 pb-4 pt-2">
+      <div className="flex flex-1 flex-col px-3.5 pb-3.5 pt-1">
         <h3
           onClick={onDetails}
-          className="cursor-pointer break-words text-[14px] font-bold leading-snug text-zinc-900 transition-colors hover:text-[#cf1045]"
+          className="cursor-pointer break-words text-[13px] font-bold uppercase leading-snug text-zinc-800 transition-colors hover:text-[#cf1045]"
         >
-          {title}
+          {displayTitle}
         </h3>
 
-        <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
-          {subtitleParts.length > 0 ? subtitleParts.join(", ") : "Sin categoría"}
+        <p className="mt-1.5 text-xs text-zinc-400">
+          {catalogSubtitle || "Sin categoría"}
         </p>
 
-        <div className="mt-auto pt-3">
+        {/* Fila de 5 estrellas */}
+        <div className="mt-2 flex items-center gap-0.5" aria-hidden="true">
+          {STAR_INDICES.map(idx => (
+            <Star key={idx} size={14} className="text-zinc-300" strokeWidth={1.75} />
+          ))}
+        </div>
+
+        <div className="mt-auto pt-2.5">
           {/* Indicador limpio de Stock */}
           <div className="flex items-center gap-1.5 text-xs font-semibold">
             {numericStock === null ? (
@@ -144,9 +142,9 @@ export default function ProductCard({
                 {numericStock === 0 ? "Agotado" : `Stock bajo (${numericStock})`}
               </span>
             ) : hasStock ? (
-              <span className="inline-flex items-center gap-1 text-emerald-600">
-                <Check size={14} strokeWidth={2.5} aria-hidden="true" />
-                En stock ({numericStock})
+              <span className="inline-flex items-center gap-1 text-zinc-700">
+                <Check size={14} strokeWidth={2.5} className="text-emerald-600" aria-hidden="true" />
+                En stock <span className="font-normal text-zinc-500">({numericStock})</span>
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 text-[#cf1045]">
@@ -157,7 +155,7 @@ export default function ProductCard({
           </div>
 
           {/* Precio limpio */}
-          <p className="mt-1 text-xl font-extrabold tracking-tight text-[#ed1450] tabular-nums">
+          <p className="mt-2 text-lg font-bold tracking-tight text-[#ed1450] tabular-nums">
             {formatPrice(String(product.price ?? ""))}
           </p>
 
@@ -187,7 +185,7 @@ export default function ProductCard({
               <button
                 type="button"
                 onClick={onDetails}
-                aria-label={`Ver detalles de ${title}`}
+                aria-label={`Ver detalles de ${displayTitle}`}
                 title="Ver ficha completa"
                 className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition-colors hover:bg-zinc-50 hover:text-zinc-900"
               >
@@ -201,7 +199,7 @@ export default function ProductCard({
                   <button
                     type="button"
                     onClick={onChangeStatus}
-                    aria-label={`${statusAction} ${title}`}
+                    aria-label={`${statusAction} ${displayTitle}`}
                     className={`inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors ${
                       isActive
                         ? "border-zinc-200 bg-zinc-50/70 text-zinc-600 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800"
@@ -217,7 +215,7 @@ export default function ProductCard({
                   <button
                     type="button"
                     onClick={onDelete}
-                    aria-label={`Eliminar ${title}`}
+                    aria-label={`Eliminar ${displayTitle}`}
                     className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[11px] font-semibold text-zinc-600 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-[#a71037]"
                   >
                     <Trash2 size={12} aria-hidden="true" />
@@ -229,11 +227,11 @@ export default function ProductCard({
           </div>
 
           {/* Pie de tarjeta limpio con SKU y código */}
-          <div className="mt-3 flex items-center justify-between gap-2 pt-1 text-[11px] text-zinc-400">
-            <span className="truncate">
-              SKU: <span className="font-mono font-medium text-zinc-500">{product.sku || "—"}</span>
+          <div className="mt-3 flex items-center justify-between gap-2 pt-1 text-xs">
+            <span className="truncate font-semibold text-zinc-700">
+              SKU: <span className="font-normal text-zinc-400">{product.sku || "—"}</span>
             </span>
-            <span className="shrink-0 font-mono tabular-nums" title="Código de barras">
+            <span className="shrink-0 font-mono text-[11px] text-zinc-400 tabular-nums" title="Código de barras">
               {product.barcode}
             </span>
           </div>
