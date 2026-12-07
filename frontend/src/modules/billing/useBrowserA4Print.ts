@@ -22,8 +22,13 @@ export function useBrowserA4Print(key: unknown) {
     }
   }, [key])
 
-  function print(source: HTMLDivElement) {
-    if (root.current || document.getElementById("billing-a4-print-root")) return
+  // Imprime la hoja DEMO de Facturación o el comprobante interno de una venta REAL (get_pos_sale).
+  function print(source: HTMLDivElement | null) {
+    if (root.current || document.getElementById("billing-a4-print-root")) return false
+    if (!source) {
+      setNotice("La hoja A4 aún no está lista. Vuelve a intentarlo.")
+      return false
+    }
 
     const output = document.createElement("div")
     output.id = "billing-a4-print-root"
@@ -39,7 +44,9 @@ export function useBrowserA4Print(key: unknown) {
       root.current = undefined
       setBusy(false)
       setNotice("No se pudo abrir la impresión A4. Puedes volver a intentarlo.")
+      return false
     }
+    return true
   }
 
   return { busy, notice, print }

@@ -1,12 +1,14 @@
 import type { CompanyDetails } from "@/lib/company"
 import { useRef, useState } from "react"
 import { useBrowserTicketPrint } from "../billing/useBrowserTicketPrint"
+import { useBrowserA4Print } from "../billing/useBrowserA4Print"
 import SalesDialog from "./SalesDialog"
 import { CartTotals } from "./SalesCart"
 import { formatSalesDateTime, formatSalesMoney } from "./sales-model"
 import { quoteStatus, type DemoQuote, type DemoSale, type RealSaleDetail, type RecordLine } from "./sales-records"
 import { prepareInternalSaleTicket } from "./sales-internal-ticket"
 import { InternalSaleThermalTicket } from "./InternalSaleThermalTicket"
+import { InternalSaleA4 } from "./InternalSaleA4"
 
 export function SalesRecordLines({ lines }: { lines: RecordLine[] }) {
   return <ul className="divide-y divide-zinc-100">{lines.map(line => <li key={line.productId} className="flex flex-wrap items-start justify-between gap-2 py-3 text-sm"><div className="min-w-0"><p className="break-words font-medium">{line.name}</p><p className="mt-1 text-xs text-zinc-500">{line.sku} · {line.quantity} × {formatSalesMoney(line.unitPriceCents)}</p></div><p className="font-semibold tabular-nums">{formatSalesMoney(line.quantity * line.unitPriceCents)}</p></li>)}</ul>
@@ -37,12 +39,19 @@ export default function SalesRecordDetail({ record, onClose, company }: { compan
 export function RealSalesRecordDetail({ sale, onClose }: { sale: RealSaleDetail; onClose: () => void }) {
   const ticket = prepareInternalSaleTicket(sale)
   const paper = useRef<HTMLDivElement>(null)
+  const sheet = useRef<HTMLDivElement>(null)
   const printJob = useBrowserTicketPrint(sale.id)
+  const a4Print = useBrowserA4Print(sale.id)
   const [printOpened, setPrintOpened] = useState(false)
+  const printing = printJob.busy || a4Print.busy
   return <SalesDialog demo={false} title={sale.folio} onClose={onClose} footer={<>
-    {ticket && <button type="button" className="sales-button sales-button-primary" disabled={printJob.busy}
+    {ticket && <button type="button" className="sales-button sales-button-primary" disabled={printing}
       onClick={() => { void printJob.print(paper.current).then(opened => { if (opened) setPrintOpened(true) }) }}>
       {printJob.busy ? "Preparando impresión…" : printOpened ? "Reimprimir ticket interno" : "Imprimir ticket interno"}
+    </button>}
+    {ticket && <button type="button" className="sales-button sales-button-secondary" disabled={printing}
+      onClick={() => a4Print.print(sheet.current)}>
+      {a4Print.busy ? "Cuadro de impresión abierto…" : "Imprimir A4 interno"}
     </button>}
     <button type="button" className="sales-button sales-button-secondary" onClick={onClose}>Cerrar detalle</button>
   </>}>
@@ -56,7 +65,12 @@ export function RealSalesRecordDetail({ sale, onClose }: { sale: RealSaleDetail;
       <summary className="cursor-pointer text-sm font-semibold">Vista previa del ticket interno · 80 mm</summary>
       <div className="mx-auto mt-3 w-[80mm] max-w-full"><InternalSaleThermalTicket ref={paper} ticket={ticket} /></div>
     </details> : <p className="mt-4 text-xs text-zinc-500">El ticket requiere una venta completada con datos consistentes.</p>}
+    {ticket && <details className="mt-3 rounded-xl border border-zinc-200 p-3">
+      <summary className="cursor-pointer text-sm font-semibold">Vista previa del comprobante interno · A4</summary>
+      <div className="mt-3 overflow-x-auto"><InternalSaleA4 ref={sheet} sale={ticket} /></div>
+    </details>}
     {printJob.notice && <p role="status" className="mt-3 text-xs text-zinc-600">{printJob.notice}</p>}
+    {a4Print.notice && <p role="status" className="mt-3 text-xs text-zinc-600">{a4Print.notice}</p>}
     <h4 className="text-sm font-semibold">Productos vendidos</h4>
     {sale.lines.length === 0 && <p className="text-sm text-zinc-500">No hay líneas guardadas para esta venta.</p>}
     <ul className="divide-y divide-zinc-100">{sale.lines.map(line => <li key={line.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm">

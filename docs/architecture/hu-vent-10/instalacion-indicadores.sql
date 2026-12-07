@@ -1,5 +1,11 @@
--- PostgreSQL 17. Ensayar localmente después de instalar el Historial VENT-09.
+-- VENT-10 · Indicadores. PostgreSQL 17. Después de Historial (VENT-09), que crea eagle_sales_reader.
+-- En el original solo dentro de la ventana VENT-23 (guion-ventana-hoy.md, paso 8b), con autorización expresa y
+-- como postgres; ensayado sobre la restauración del volcado real. Reversa: hu-vent-23/reversa-caja-historial.sql.
 BEGIN;
+-- Los nombres ya van cualificados: search_path solo cierra la resolución a pg_catalog, public y pg_temp al final.
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+SET LOCAL search_path = pg_catalog, public, pg_temp;
 
 CREATE FUNCTION public.get_pos_sales_indicators(p_from date, p_until date, p_bucket text)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$

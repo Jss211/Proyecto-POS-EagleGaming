@@ -31,7 +31,15 @@ const PERIOD_LABELS: Record<ReportPeriod, string> = {
   ANIO: "Todo el año",
 }
 
-export default function ReportsPage() {
+import { posRpcReadsEnabled } from "@/lib/pos-rpc"
+import RealReports from "./RealReports"
+
+// REAL solo con la bandera de lecturas y una sesión verificada; en otro caso, datos DEMO.
+export default function ReportsPage({ session }: { session?: string }) {
+  return posRpcReadsEnabled && session ? <RealReports session={session} /> : <DemoReportsPage />
+}
+
+function DemoReportsPage() {
   const [period, setPeriod] = useState<ReportPeriod>("MES")
 
   const data = useMemo(() => {
@@ -225,7 +233,7 @@ export default function ReportsPage() {
               Reportes e Inteligencia Comercial
             </h1>
             <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-[#ed1450] border border-rose-200">
-              Analíticas de Venta
+              Analíticas DEMO
             </span>
           </div>
           <p className="mt-1 text-sm text-zinc-500">

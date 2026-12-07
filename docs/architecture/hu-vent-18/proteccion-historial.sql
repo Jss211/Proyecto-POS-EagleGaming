@@ -71,9 +71,18 @@ BEGIN
 END;
 $preflight$;
 
-REVOKE DELETE, TRUNCATE ON public.products FROM PUBLIC, anon, authenticated, authenticator;
+-- authenticator no figura en estos REVOKE: en la evidencia v3 no tiene DELETE, TRUNCATE ni EXECUTE directos
+-- (serían un no-op) y R1 no repondría lo retirado. Si los tuviera, la verificación final (que incluye a
+-- authenticator) aborta la transacción sin cambios, en lugar de retirarlos de forma irreversible.
+REVOKE DELETE, TRUNCATE ON public.products FROM PUBLIC, anon, authenticated;
 REVOKE DELETE ON public.inventory_movements FROM eagle_product_editor;
 REVOKE SELECT ("productId") ON public.sale_items FROM eagle_product_editor;
+
+-- En Supabase postgres no es superusuario y su membresía en eagle_product_editor es solo ADMIN (sin INHERIT
+-- ni SET): no puede reemplazar la función ni revocar lo concedido por su propietario. SET ROLE no basta,
+-- porque el propietario carece de CREATE en public. Una membresía temporal con INHERIT da a postgres los
+-- privilegios del propietario sin cambiar de rol; se retira antes del COMMIT.
+GRANT eagle_product_editor TO CURRENT_USER WITH INHERIT TRUE, SET FALSE GRANTED BY CURRENT_USER;
 
 CREATE OR REPLACE FUNCTION public.delete_product(p_product_id text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
@@ -96,10 +105,16 @@ BEGIN
 END;
 $delete$;
 
-REVOKE EXECUTE ON FUNCTION public.delete_product(text) FROM PUBLIC, anon, authenticator, service_role;
+REVOKE EXECUTE ON FUNCTION public.delete_product(text) FROM PUBLIC, anon, service_role;
+REVOKE eagle_product_editor FROM CURRENT_USER GRANTED BY CURRENT_USER;
 
 DO $verify$
 BEGIN
+  IF EXISTS (SELECT FROM pg_auth_members WHERE roleid = 'eagle_product_editor'::regrole
+             AND member = current_user::regrole AND grantor = current_user::regrole) THEN
+    RAISE EXCEPTION 'VENT-18 dejó la membresía temporal en eagle_product_editor';
+  END IF;
+
   IF EXISTS (
     SELECT FROM pg_roles api CROSS JOIN pg_roles reachable
     WHERE api.rolname IN ('anon', 'authenticated', 'authenticator')
@@ -124,6 +139,7 @@ BEGIN
     OR NOT has_function_privilege('authenticated', 'public.delete_product(text)', 'EXECUTE')
     OR has_function_privilege('anon', 'public.delete_product(text)', 'EXECUTE')
     OR has_function_privilege('service_role', 'public.delete_product(text)', 'EXECUTE')
+    OR has_function_privilege('authenticator', 'public.delete_product(text)', 'EXECUTE')
   THEN
     RAISE EXCEPTION 'VENT-18 detectó permisos incompatibles con el contrato de eliminación';
   END IF;

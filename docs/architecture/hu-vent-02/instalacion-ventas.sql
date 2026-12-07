@@ -18,6 +18,7 @@ DECLARE
   preserved_acl jsonb;
   actual_acl jsonb;
   preserved_policies jsonb;
+  retirables text[];
   maintenance_privilege text := CASE WHEN current_setting('server_version_num')::integer >= 170000
     THEN ',MAINTAIN' ELSE '' END;
 BEGIN
@@ -28,12 +29,20 @@ BEGIN
       RAISE EXCEPTION 'Se requiere una tabla ordinaria con RLS: %', relation;
     END IF;
 
+    -- Criterio de retirada VENT-17: políticas permisivas abiertas solo para authenticated, con comando
+    -- ALL, SELECT, INSERT, UPDATE o DELETE, USING true (INSERT no tiene USING) y WITH CHECK nulo o true.
+    -- Se calcula una sola vez; cualquier otra política sobre la tabla detiene la instalación más abajo.
+    SELECT coalesce(array_agg(p.polname ORDER BY p.polname), '{}') INTO retirables
+    FROM pg_policy p WHERE p.polrelid = relation
+      AND p.polpermissive AND p.polroles = ARRAY['authenticated'::regrole::oid]
+      AND p.polcmd IN ('*','r','a','w','d')
+      AND CASE WHEN p.polcmd = 'a' THEN p.polqual IS NULL
+               ELSE coalesce(pg_get_expr(p.polqual, p.polrelid), '') = 'true' END
+      AND coalesce(pg_get_expr(p.polwithcheck, p.polrelid), 'true') = 'true';
+
     -- Fotografiar ACL ajenas al cierre, incluidas las opciones de concesión y sus otorgantes.
     SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY p.polname), '[]') INTO preserved_policies
-    FROM pg_policy p WHERE p.polrelid = relation
-      AND NOT (p.polcmd = '*' AND p.polpermissive AND p.polroles = ARRAY['authenticated'::regrole::oid]
-               AND coalesce(pg_get_expr(p.polqual, p.polrelid), '') = 'true'
-               AND coalesce(pg_get_expr(p.polwithcheck, p.polrelid), 'true') = 'true');
+    FROM pg_policy p WHERE p.polrelid = relation AND p.polname <> ALL (retirables);
 
     SELECT string_agg(format('%I', attname), ', ' ORDER BY attnum) INTO columns
     FROM pg_attribute WHERE attrelid = relation AND attnum > 0 AND NOT attisdropped;
@@ -63,13 +72,7 @@ BEGIN
       RAISE EXCEPTION 'ACL final inesperada sobre %. Queda un grant directo o cambió un grant legítimo', relation;
     END IF;
 
-    FOR policy IN
-      SELECT polname FROM pg_policy
-      WHERE polrelid = relation AND polcmd = '*' AND polpermissive
-        AND polroles = ARRAY['authenticated'::regrole::oid]
-        AND pg_get_expr(polqual, polrelid) = 'true'
-        AND coalesce(pg_get_expr(polwithcheck, polrelid), 'true') = 'true'
-    LOOP
+    FOR policy IN SELECT unnest(retirables) AS polname LOOP
       EXECUTE format('DROP POLICY %I ON %s', policy.polname, relation);
     END LOOP;
 
@@ -98,6 +101,13 @@ BEGIN
         ))
     ) THEN
       RAISE EXCEPTION 'Política permisiva abierta adicional sobre %. Revisar antes de continuar', relation;
+    END IF;
+
+    -- Solo se admiten las políticas que retira VENT-17. Una política con condición real, para otro rol
+    -- o restrictiva requiere revisar su consumidor antes de cerrar la tabla.
+    IF EXISTS (SELECT FROM pg_policy p WHERE p.polrelid = relation) THEN
+      RAISE EXCEPTION 'Política no prevista sobre %: %. Revisar antes de continuar', relation,
+        (SELECT string_agg(format('%I', p.polname), ', ' ORDER BY p.polname) FROM pg_policy p WHERE p.polrelid = relation);
     END IF;
 
     -- No modificar roles compartidos. Abortar si queda una ruta efectiva o por SET ROLE.
