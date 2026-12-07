@@ -1,6 +1,6 @@
 # Paquete de seguridad para el destino original
 
-**Destino:** `ixniekgyypunwpsuotbl`. **Estado: BLOQUEADO para instalar o solicitar la autorización del paquete completo.** Quedan pendientes el cotejo final del catálogo, los consumidores desplegados y externos y una recuperación comprobada. El paquete local contiene 49 archivos y mantiene cerradas por defecto las escrituras REAL.
+**Destino:** `ixniekgyypunwpsuotbl`. **Estado: BLOQUEADO para instalar o solicitar la autorización del paquete completo.** Quedan pendientes el cotejo final del catálogo, los consumidores desplegados y externos y una recuperación comprobada. El paquete local contiene 65 archivos y mantiene cerradas por defecto las escrituras REAL.
 
 **Cierre temporal de VENT-24.** El propietario informó los resultados de la consulta manual READ ONLY: `hay_ventas = false`, `hay_turnos = false`, `hay_turnos_abiertos = false` y `hay_turnos_con_cierre = false`. `sales` y `cash_register_shifts` estaban vacías en esa captura. Queda resuelta la conciliación histórica de ambas tablas mientras la ausencia siga acreditada. Las tres columnas de fecha son `timestamp(3) without time zone` y la sesión auditada usa UTC. La zona de esa sesión no acredita la de todos los escritores. Confirmar UTC explícito para futuras escrituras y conservar las comprobaciones de límites de Lima.
 

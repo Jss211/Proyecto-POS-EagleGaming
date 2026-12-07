@@ -1,5 +1,11 @@
--- PostgreSQL 17. Instalar localmente después de HU-VENT-02.
+-- VENT-09 · Historial. PostgreSQL 17. Después de Caja (VENT-05) y del instalador de Ventas (VENT-02).
+-- En el original solo dentro de la ventana VENT-23 (guion-ventana-hoy.md, paso 8b), con autorización expresa y
+-- como postgres; ensayado sobre la restauración del volcado real. Reversa: hu-vent-23/reversa-caja-historial.sql.
 BEGIN;
+-- Los nombres ya van cualificados: search_path solo cierra la resolución a pg_catalog, public y pg_temp al final.
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+SET LOCAL search_path = pg_catalog, public, pg_temp;
 
 DO $$
 BEGIN

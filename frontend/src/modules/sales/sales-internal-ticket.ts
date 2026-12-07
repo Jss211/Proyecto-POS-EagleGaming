@@ -1,6 +1,7 @@
 import type { RealSaleDetail } from "./sales-records"
 
 export const INTERNAL_TICKET_NOTICE = "TICKET INTERNO - NO ES COMPROBANTE DE PAGO TRIBUTARIO"
+export const INTERNAL_A4_NOTICE = "COMPROBANTE INTERNO - NO ES COMPROBANTE DE PAGO TRIBUTARIO NI SE ENVÍA A SUNAT"
 const cents = (value: number) => Number.isSafeInteger(value) && value >= 0 && value <= 9_999_999_999
 const supportedMethods = ["EFECTIVO", "TARJETA", "YAPE", "PLIN", "MIXTO"]
 

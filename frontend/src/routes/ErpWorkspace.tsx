@@ -59,7 +59,7 @@ export default function ErpWorkspace({ account }: { account?: ErpAccount }) {
     ) : moduleId === "servicio-tecnico" ? (
       <TechServicePage />
     ) : moduleId === "reportes" ? (
-      <ReportsPage />
+      <ReportsPage key={account?.sessionIdentity} session={account?.sessionIdentity} />
     ) : moduleId === "configuracion" ? (
       <SettingsPage accountEmail={account?.email} />
     ) : (
